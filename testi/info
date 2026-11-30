@@ -103,7 +103,8 @@
    • Partecipanti e chat funzionano come per gli eventi;
      quando i posti finiscono compare "🚫 Posti esauriti"
    • Apri il viaggio e tocca la scheda 🗺️ Itinerario:
-      - c'è un riquadro per ogni giorno (Giorno 1, Giorno 2…)
+      - c'è un riquadro per ogni giorno (Giorno 1, Giorno 2…),
+        due giorni alla volta: ◀ ▶ per andare avanti e indietro
       - "📝 Programma del giorno": cosa si fa quel giorno (una nota,
         anche su più righe), come ci si sposta e dove si dorme
         (✏️ per correggere, svuota tutto per toglierlo)

@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prova Bacheca</title>
+<!--
+  Prova automatica dell'interfaccia (0.7.0), da aprire in locale SOLO con config.js su 'TEST':
+    cd C:\Users\adaid\git\PERSONALE  →  python -m http.server 8000
+    http://localhost:8000/bacheca/tests/ui_test.html
+  Apre la Bacheca in una cornice a misura di telefono (375×812), entra con l'utente di prova indicato
+  (deve essere approvato su TEST) e prova da sola: modulo dell'evento invariato, viaggio, striscia nel calendario,
+  finestra del giorno, lista, itinerario (programma del giorno, tappe, costi e budget), viaggio senza data
+  (periodi, Fissa), proposta di evento invariata. Tutto ciò che crea ha il nome che inizia con "PROVA UI"
+  e alla fine viene cancellato (anche se una prova fallisce).
+-->
+<style>
+    :root { --ok: #2e7d32; --ko: #c62828; --bg: #f4f5fb; --text: #222; --card: #fff; --muted: #666; }
+    @media (prefers-color-scheme: dark) {
+        :root { --bg: #16171d; --text: #eee; --card: #22242c; --muted: #aaa; --ok: #66bb6a; --ko: #ef5350; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    h1 { margin: 0 0 4px; font-size: 1.3rem; }
+    p.sub { margin: 0 0 14px; color: var(--muted); font-size: 0.9rem; }
+    .layout { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+    .panel { flex: 1 1 360px; min-width: 0; background: var(--card); border-radius: 12px; padding: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+    form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    input { flex: 1 1 140px; min-width: 0; padding: 8px; border-radius: 8px; border: 1px solid #bbb; font-size: 0.95rem; }
+    button { padding: 8px 16px; border: none; border-radius: 8px; background: #667eea; color: #fff; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: 0.6; cursor: default; }
+    #summary { font-weight: 700; margin: 6px 0 10px; }
+    #results { list-style: none; margin: 0; padding: 0; font-size: 0.88rem; }
+    #results li { padding: 5px 0; border-top: 1px solid rgba(128,128,128,0.2); overflow-wrap: anywhere; }
+    #results li.section { font-weight: 700; padding-top: 12px; border-top: none; }
+    #results .ok { color: var(--ok); }
+    #results .ko { color: var(--ko); font-weight: 600; }
+    #results .detail { color: var(--muted); font-size: 0.8rem; }
+    .phone { flex: 0 0 auto; width: 375px; height: 812px; max-width: 100%; border: 10px solid #222; border-radius: 28px; overflow: hidden; background: #fff; }
+    .phone iframe { width: 375px; height: 792px; border: 0; display: block; }
+</style>
+</head>
+<body>
+<h1>🧪 Prova della Bacheca</h1>
+<p class="sub">Solo su TEST. Usa un utente di prova già approvato: tutto quello che la prova crea inizia con "PROVA UI" e viene cancellato alla fine.</p>
+<div class="layout">
+    <div class="panel">
+        <form id="runForm">
+            <input id="user" placeholder="Username di prova" autocomplete="username" required>
+            <input id="pass" type="password" placeholder="Password" autocomplete="current-password" required>
+            <button id="runBtn" type="submit">▶ Avvia</button>
+        </form>
+        <div id="summary">Pronta.</div>
+        <ul id="results"></ul>
+    </div>
+    <div class="phone"><iframe id="app" title="Bacheca"></iframe></div>
+</div>
+<script>
+(() => {
+    const frame = document.getElementById('app');
+    const list = document.getElementById('results');
+    const summary = document.getElementById('summary');
+    const PREFIX = 'PROVA UI';
+    let passed = 0, failed = 0;
+
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const section = title => { const li = document.createElement('li'); li.className = 'section'; li.textContent = title; list.appendChild(li); };
+    function report(ok, name, detail = '') {
+        ok ? passed++ : failed++;
+        const li = document.createElement('li');
+        li.innerHTML = `<span class="${ok ? 'ok' : 'ko'}">${ok ? '✅' : '❌'} </span>`;
+        li.appendChild(document.createTextNode(name));
+        if (detail) { const d = document.createElement('div'); d.className = 'detail'; d.textContent = detail; li.appendChild(d); }
+        list.appendChild(li);
+        summary.textContent = `${passed} ok · ${failed} problemi`;
+        return ok;
+    }
+    const check = (name, cond, detail) => report(!!cond, name, detail);
+    async function waitFor(fn, ms = 8000, step = 100) {
+        const end = Date.now() + ms;
+        while (Date.now() < end) { try { const v = fn(); if (v) return v; } catch (e) { /* non ancora pronto */ } await sleep(step); }
+        return null;
+    }
+
+    // Accesso alla Bacheca nella cornice (stessa origine)
+    const win = () => frame.contentWindow;
+    const doc = () => frame.contentDocument;
+    const $ = id => doc().getElementById(id);
+    const app = () => win().eval('bacheaInstance');
+    const visible = el => !!el && win().getComputedStyle(el).display !== 'none';
+    const keyOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+    const fire = (el, type) => el.dispatchEvent(new (win().Event)(type, { bubbles: true }));
+    async function closePopup() {
+        await waitFor(() => visible($('customPopup')), 4000);
+        if (visible($('customPopup'))) $('popupCloseBtn').click();
+        await sleep(150);
+    }
+
+    function loadFrame() {
+        return new Promise(resolve => { frame.onload = () => resolve(); frame.src = `../index.html?prova=${Date.now()}`; });
+    }
+
+    async function login(user, pass) {
+        await waitFor(() => win().firebase && win().eval('typeof bacheaInstance !== "undefined" && bacheaInstance'), 15000);
+        const auth = win().firebase.auth();
+        const email = (user.includes('@') ? user : `${user.trim().toLowerCase()}@bacheca.local`);
+        if (auth.currentUser && auth.currentUser.email !== email) {
+            await auth.signOut();
+            await loadFrame();
+            return login(user, pass);
+        }
+        if (!auth.currentUser) {
+            await waitFor(() => visible($('authModal')), 10000);
+            const form = $('loginForm');
+            const [u, p] = form.querySelectorAll('input');
+            u.value = user; p.value = pass;
+            form.querySelector('button[type=submit]').click();
+        }
+        // Dopo l'accesso la Bacheca può ricaricarsi: si aspetta che sia pronta, due volte a distanza
+        // (così non si usa la pagina di prima del ricaricamento)
+        const ready = () => win().document.readyState === 'complete' && win().firebase && win().firebase.auth().currentUser
+            && app() && app().userId && app().proposalsLoaded && $('loadingScreen') && $('loadingScreen').style.display === 'none';
+        if (!await waitFor(ready, 20000)) return false;
+        await sleep(1500);
+        return waitFor(ready, 20000);
+    }
+
+    // Pulizia: tutto ciò che inizia con PREFIX ed è dell'utente di prova (anche avanzi di prove interrotte)
+    async function cleanup() {
+        const a = app();
+        if (!a || !a.userId) return;
+        const updates = {};
+        Object.values(a.events || {}).forEach(ev => {
+            if (ev && (ev.title || '').startsWith(PREFIX) && ev.creatorId === a.userId) {
+                Object.assign(updates, { [`events/${ev.id}`]: null, [`eventChats/${ev.id}`]: null, [`eventImages/${ev.id}`]: null,
+                    [`chatReadStatus/${a.userId}/${ev.id}`]: null });
+                if (ev.type === 'trip') Object.assign(updates, { [`itineraries/${ev.id}`]: null, [`itineraryDays/${ev.id}`]: null });
+            }
+        });
+        Object.values(a.proposals || {}).forEach(pr => {
+            if (pr && (pr.title || '').startsWith(PREFIX) && pr.creatorId === a.userId) {
+                Object.assign(updates, { [`proposals/${pr.id}`]: null, [`eventChats/${pr.id}`]: null, [`eventImages/${pr.id}`]: null });
+            }
+        });
+        if (Object.keys(updates).length) await win().firebase.database().ref().update(updates);
+        return Object.keys(updates).length;
+    }
+
+    async function run(user, pass) {
+        list.innerHTML = ''; passed = 0; failed = 0;
+        summary.textContent = 'In corso…';
+        await loadFrame();
+
+        section('Avvio');
+        const env = await waitFor(() => win().eval('APP_CONFIG.ENV'), 10000);
+        if (!check('config.js è su TEST', env === 'TEST', `ENV = ${env}`)) { summary.textContent = '⛔ Fermata: config.js non è su TEST'; return; }
+        if (!check('Accesso con l\'utente di prova', await login(user, pass))) { summary.textContent = '⛔ Fermata: accesso non riuscito'; return; }
+        const a = app();
+        await cleanup(); // avanzi di prove precedenti
+        await waitFor(() => !visible($('authModal')), 5000);
+        ['videoModal', 'pendingModal'].forEach(id => { if (visible($(id)) && $('videoSkipBtn')) $('videoSkipBtn').click(); });
+
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const start = addDays(today, 12), end = addDays(today, 14);
+        const startKey = keyOf(start), endKey = keyOf(end);
+
+        // ---------- Modulo dell'evento: invariato ----------
+        section('Nuovo evento (deve restare com\'era)');
+        a.openModal(start);
+        await waitFor(() => visible($('modal')));
+        check('Si parte da 📌 Evento', $('eventTypeChoice').querySelector('.active').dataset.type === 'event');
+        check('Campi dell\'evento visibili', visible($('eventFieldsBlock')) && !visible($('tripFieldsBlock')));
+        check('Ci sono nome, data, ora, luogo, categoria, quota, note e link',
+            ['eventTitle', 'eventDate', 'eventTime', 'eventLocation', 'addCategorySelect', 'eventFee', 'eventNotes', 'eventLinkContainer'].every(id => $(id)));
+
+        // ---------- Viaggio ----------
+        section('Nuovo viaggio');
+        $('eventTypeChoice').querySelector('[data-type="trip"]').click();
+        await sleep(400);
+        check('L\'interruttore passa su ✈️ Viaggio', $('eventTypeChoice').classList.contains('trip'));
+        check('Campi del viaggio al posto di quelli dell\'evento', visible($('tripFieldsBlock')) && !visible($('eventFieldsBlock')));
+        check('Copertina con l\'aereo', ($('eventCoverContainerAdd').style.backgroundImage || '').includes('viaggio.svg'));
+        check('La partenza è il giorno scelto', $('tripDate').value === startKey, $('tripDate').value);
+        check('Ritorno automatico il giorno dopo', $('tripEndDate').value === keyOf(addDays(start, 1)), $('tripEndDate').value);
+        $('tripMax').value = '0'; fire($('tripMax'), 'input');
+        check('Max. partecipanti: 0 diventa "Chiunque"', $('tripMax').value === '' && $('tripMax').placeholder === 'Chiunque');
+        $('tripEndDate').value = keyOf(addDays(start, -1)); fire($('tripEndDate'), 'change');
+        $('tripTitle').value = `${PREFIX} viaggio`;
+        $('noteForm').querySelector('button[type=submit]').click();
+        check('Ritorno prima della partenza: non si salva', await waitFor(() => visible($('customPopup')), 4000));
+        await closePopup();
+        $('tripEndDate').value = endKey; fire($('tripEndDate'), 'change');
+        check('"· 3 giorni" accanto al ritorno', $('tripDaysHint').textContent.includes('3 giorni'), $('tripDaysHint').textContent);
+        $('tripOrigin').value = 'Roma'; $('tripDestination').value = 'Napoli';
+        $('tripCost').value = '100'; $('tripMax').value = '4'; $('tripNeeds').value = 'Documento valido';
+        $('noteForm').querySelector('button[type=submit]').click();
+        const trip = await waitFor(() => Object.values(a.events).find(e => e && e.title === `${PREFIX} viaggio`));
+        await closePopup();
+        check('Viaggio salvato', !!trip);
+        if (!trip) return;
+        check('Dati del viaggio', trip.type === 'trip' && trip.date === startKey && trip.endDate === endKey && trip.origin === 'Roma'
+            && trip.destination === 'Napoli' && trip.cost === 100 && trip.maxParticipants === 4 && trip.notes === 'Documento valido',
+            JSON.stringify({ type: trip.type, date: trip.date, endDate: trip.endDate, origin: trip.origin, destination: trip.destination, cost: trip.cost, max: trip.maxParticipants }));
+        check('Niente ora, luogo e quota dell\'evento', trip.time === undefined && trip.location === undefined && trip.fee === undefined);
+
+        // ---------- Calendario ----------
+        section('Calendario e lista');
+        a.setView(false);
+        await sleep(600); // il cambio di vista ridisegna il mese corrente
+        a.currentDate = new Date(start.getFullYear(), start.getMonth(), 1);
+        a.render();
+        const startDay = () => [...$('daysGrid').querySelectorAll('.day')].find(d => !d.classList.contains('other-month')
+            && d.querySelector('.day-number').textContent === String(start.getDate()));
+        const dayEl = await waitFor(() => { const d = startDay(); return d && d.querySelector('.day-count') ? d : null; });
+        const strips = [...$('daysGrid').querySelectorAll('.trip-strip')].filter(s => s.textContent.includes(`${PREFIX} viaggio`));
+        check('Striscia del viaggio nel calendario', strips.length >= 1, `${strips.length} pezzi`);
+        check('Striscia con inizio arrotondato', strips.some(s => s.classList.contains('starts')));
+        check('Numerino nel giorno di partenza', !!dayEl);
+        (dayEl || startDay()).click();
+        await waitFor(() => visible($('dayModal')));
+        const firstItem = $('dayModalList').querySelector('.day-modal-item');
+        check('Finestra del giorno: il viaggio è il primo', firstItem && firstItem.textContent.includes(`${PREFIX} viaggio`));
+        a.closeDayModal();
+        a.setView(true);
+        const listItem = await waitFor(() => [...$('eventsList').querySelectorAll('.event-item')].find(x => x.textContent.includes(`${PREFIX} viaggio`)));
+        check('Lista: "Dal … al …", Roma → Napoli e budget', listItem && /Dal .* al .*3 giorni/.test(listItem.textContent) && listItem.textContent.includes('Roma → Napoli')
+            && listItem.textContent.includes('Budget: 100 € a persona'), listItem ? listItem.innerText.replace(/\n/g, ' | ') : '');
+        a.setView(false);
+
+        // ---------- Modifica e itinerario ----------
+        section('Viaggio aperto e itinerario');
+        a.openEditModal(trip.id);
+        await waitFor(() => visible($('editModal')));
+        check('Campi del viaggio riempiti', $('editTripTitle').value === `${PREFIX} viaggio` && $('editTripOrigin').value === 'Roma' && $('editTripCost').value === '100');
+        check('Prima scheda "✈️ Viaggio"', $('editModal').querySelector('.modal-tab').textContent.includes('Viaggio'));
+        check('Scheda 🗺️ Itinerario visibile', visible($('editItineraryTabBtn')));
+        $('editItineraryTabBtn').click();
+        await waitFor(() => doc().querySelectorAll('#itineraryDays .itinerary-day').length === 2);
+        const q = sel => doc().querySelector(`#itineraryDays ${sel}`);
+        check('Itinerario a pagine: 2 giorni alla volta', doc().querySelectorAll('#itineraryDays .itinerary-day').length === 2
+            && q('.itinerary-pager span').textContent.includes('Giorni 1–2 di 3'), q('.itinerary-pager span') && q('.itinerary-pager span').textContent);
+        check('◀ spento sulla prima pagina', q('button[data-action="page-prev"]').disabled);
+        q('button[data-action="page-next"]').click();
+        await waitFor(() => q('.itinerary-pager span').textContent.includes('Giorni 3 di 3'));
+        check('▶ porta al giorno 3', doc().querySelectorAll('#itineraryDays .itinerary-day').length === 1
+            && q('.itinerary-day-title').textContent.includes('Giorno 3') && q('button[data-action="page-next"]').disabled);
+        q('button[data-action="page-prev"]').click();
+        await waitFor(() => q('.itinerary-pager span').textContent.includes('Giorni 1–2'));
+        q('.itinerary-day-add[data-day="0"]').click();
+        await waitFor(() => q('.itinerary-day-form'));
+        q('.itinerary-plan-input').value = 'Giro del centro\nCena tipica';
+        q('.itinerary-travel-input').value = 'Treno Roma → Napoli, 1h10';
+        q('.itinerary-sleep-input').value = 'Hotel Mare';
+        q('button[data-action="day-save"]').click();
+        const info = await waitFor(() => q('.itinerary-day-info'));
+        check('Programma del giorno salvato', info && info.textContent.includes('Cena tipica') && info.textContent.includes('Hotel Mare'));
+        const addStop = async (day, place, cost) => {
+            q(`.itinerary-add[data-day="${day}"]`).click();
+            await waitFor(() => q('.itinerary-stop-form'));
+            q('.itinerary-place-input').value = place;
+            q('.itinerary-cost-input').value = cost;
+            q('button[data-action="save"]').click();
+            return waitFor(() => [...doc().querySelectorAll('#itineraryDays .itinerary-place')].some(el => el.textContent.includes(place)));
+        };
+        q('.itinerary-add[data-day="0"]').click();
+        await waitFor(() => q('.itinerary-stop-form'));
+        q('.itinerary-place-input').value = 'Pizzeria';
+        q('.itinerary-cost-input').value = 'abc';
+        q('button[data-action="save"]').click();
+        await sleep(200);
+        check('Costo sbagliato: la tappa non si salva', q('.itinerary-cost-input') && q('.itinerary-cost-input').classList.contains('field-error'));
+        q('button[data-action="cancel"]').click();
+        check('Tappa con costo', await addStop(0, 'Pizzeria', '40'));
+        const total = await waitFor(() => q('.itinerary-total') && q('.itinerary-total').textContent.includes('40'));
+        check('Totale verde dentro il budget', total && !q('.itinerary-total').classList.contains('over'), q('.itinerary-total') && q('.itinerary-total').textContent);
+        await addStop(1, 'Museo', '70,50');
+        const over = await waitFor(() => q('.itinerary-total') && q('.itinerary-total').classList.contains('over'));
+        check('Totale rosso oltre il budget', over && q('.itinerary-total').textContent.includes('superato di 10,50'), q('.itinerary-total') && q('.itinerary-total').textContent);
+        a.closeEditModal();
+
+        // ---------- Eliminazione ----------
+        section('Eliminazione del viaggio');
+        await a.deleteNote(trip.id);
+        const db = win().firebase.database();
+        const gone = await waitFor(() => !a.events[trip.id]);
+        const [stops, days] = await Promise.all([db.ref(`itineraries/${trip.id}`).once('value'), db.ref(`itineraryDays/${trip.id}`).once('value')]);
+        check('Viaggio, tappe e programma cancellati', gone && !stops.exists() && !days.exists());
+
+        // ---------- Viaggio senza data ----------
+        section('Viaggio senza data');
+        a.openTripProposalCreate();
+        await waitFor(() => visible($('proposalModal')));
+        check('Modulo del viaggio senza data', visible($('proposalTripFields')) && !visible($('proposalEventFields')));
+        $('proposalTripTitle').value = `${PREFIX} proposta`;
+        $('proposalTripOrigin').value = 'Roma'; $('proposalTripDestination').value = 'Sardegna';
+        $('proposalTripDays').value = '5'; fire($('proposalTripDays'), 'input');
+        $('proposalTripFirstDate').value = startKey; fire($('proposalTripFirstDate'), 'change');
+        check('Primo periodo lungo 5 giorni', $('proposalTripFirstEndDate').value === keyOf(addDays(start, 4)), $('proposalTripFirstEndDate').value);
+        $('proposalSubmitBtn').click();
+        const prop = await waitFor(() => Object.values(a.proposals).find(p => p && p.title === `${PREFIX} proposta`));
+        await closePopup();
+        check('Proposta salvata con un periodo', prop && prop.type === 'trip' && prop.days === 5 && Object.keys(prop.dateOptions || {}).length === 1);
+        if (prop) {
+            check('Dettaglio: Roma → Sardegna, 5 giorni', $('proposalDetails').textContent.includes('Roma → Sardegna') && $('proposalDetails').textContent.includes('5 giorni'));
+            const second = addDays(start, 7);
+            $('proposalNewTripDate').value = keyOf(second); fire($('proposalNewTripDate'), 'change');
+            check('Nuovo periodo lungo 5 giorni', $('proposalNewTripEndDate').value === keyOf(addDays(second, 4)));
+            $('proposalAddTripDateBtn').click();
+            const fixBtn = await waitFor(() => [...$('proposalOptionsList').querySelectorAll('button')].find(b => b.textContent.includes('Fissa questo periodo')));
+            check('"📅 Fissa questo periodo" sul periodo votato', !!fixBtn);
+            if (fixBtn) {
+                fixBtn.click();
+                await waitFor(() => visible($('confirmModal')));
+                $('confirmOkBtn').click();
+                const fixed = await waitFor(() => a.events[prop.id], 10000);
+                await closePopup();
+                check('Fissato: è un viaggio nel calendario', fixed && fixed.type === 'trip' && fixed.date === keyOf(second) && fixed.destination === 'Sardegna'
+                    && Object.keys(fixed.participants || {}).includes(a.userId));
+                check('La proposta non c\'è più', await waitFor(() => !a.proposals[prop.id]));
+            }
+        }
+        a.closeProposalModal();
+
+        // ---------- Proposta di evento: invariata ----------
+        section('Evento senza data (deve restare com\'era)');
+        a.openProposalCreate();
+        await waitFor(() => visible($('proposalModal')));
+        check('Campi della proposta di evento visibili', visible($('proposalEventFields')) && !visible($('proposalTripFields')) && visible($('proposalImageTools')));
+        check('Ci sono nome, luogo, categoria, quota, note, prima data e ora',
+            ['proposalTitle', 'proposalLocation', 'proposalCategorySelect', 'proposalFee', 'proposalNotes', 'proposalFirstDate', 'proposalTime'].every(id => $(id)));
+        a.closeProposalModal();
+    }
+
+    document.getElementById('runForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('runBtn');
+        btn.disabled = true;
+        try {
+            await run(document.getElementById('user').value.trim(), document.getElementById('pass').value);
+        } catch (error) {
+            report(false, 'La prova si è interrotta', String(error && error.stack || error));
+        } finally {
+            try {
+                const removed = await cleanup();
+                section('Pulizia');
+                report(true, 'Dati di prova cancellati', removed ? `${removed} percorsi tolti` : 'niente da togliere');
+            } catch (error) {
+                report(false, 'Pulizia non riuscita: togli a mano ciò che inizia con "PROVA UI"', String(error));
+            }
+            summary.textContent = failed ? `❌ ${passed} ok · ${failed} problemi` : `✅ Tutto ok (${passed} prove)`;
+            btn.disabled = false;
+        }
+    });
+})();
+</script>
+</body>
+</html>

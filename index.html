@@ -881,6 +881,11 @@
         .event-form-modal .edit-compact .category-option { display: flex; flex: 0 0 36px; height: 36px; box-sizing: border-box; align-items: center; padding: 0 12px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.9rem; margin: 0; scroll-snap-align: center; white-space: nowrap; }
         .event-form-modal .category-option input { display: none; }
         .event-form-modal .category-option:has(input:checked) { outline: 3px solid #333; outline-offset: -3px; }
+        /* Finestre di evento, viaggio e proposte (0.7.0): misura fissa, la più grande che sta nello schermo
+           (fino a 460×820). Il contorno non cambia con i campi o le schede: dentro si scorre */
+        .event-form-modal .modal-content { width: min(460px, calc(100vw - 24px)) !important; max-width: none !important;
+            height: calc(100vh - 24px); height: min(820px, calc(100dvh - 24px)); max-height: none !important;
+            overflow-x: hidden !important; overflow-y: auto !important; box-sizing: border-box; }
         .cover-toggle-btn { background: none; border: none; color: white; font-size: inherit; font-weight: inherit; cursor: pointer; padding: 0; text-shadow: inherit; }
         /* Evento o viaggio (0.7.0) */
         /* Il riquadro bianco scivola sotto il pulsante scelto */
@@ -917,6 +922,10 @@
         .itinerary-day-info { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; margin-bottom: 4px; background: #f7f8ff; border-radius: 8px; font-size: 0.85rem; color: #444; }
         .itinerary-day-add { width: 100%; margin-bottom: 4px; padding: 6px; border: 1px dashed #c5cbf5; background: transparent; color: #4a3aa8; border-radius: 8px; font-size: 0.82rem; cursor: pointer; }
         .itinerary-stop-cost { font-weight: 600; font-size: 0.8rem; color: #2e7d32; white-space: nowrap; }
+        .itinerary-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; }
+        .itinerary-pager span { flex: 1; text-align: center; font-weight: 700; font-size: 0.9rem; }
+        .itinerary-pager button { flex: 0 0 auto; width: 48px; height: 36px; border: none; border-radius: 8px; background: #fff; color: #4a3aa8; font-size: 1rem; font-weight: 700; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+        .itinerary-pager button:disabled { opacity: 0.35; cursor: default; }
         .itinerary-total { margin-bottom: 10px; padding: 8px 12px; background: #e8f5e9; color: #1b5e20; border-radius: 10px; font-size: 0.88rem; }
         .itinerary-total.over { background: #ffebee; color: #b71c1c; }
         .itinerary-stop { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid #eee; }

@@ -72,8 +72,6 @@ if (APP_CONFIG.ENV === 'TEST') {
 }
 
 class BacheaCalendar {
-    static MAX_TRIP_DAYS = 60; // un viaggio dura al massimo 60 giorni (calendario e controlli del modulo)
-    static TRIP_IMAGE = 'immagini/viaggio.svg'; // copertina fissa dei viaggi
 
     constructor() {
         this.currentDate = new Date();
@@ -2272,6 +2270,12 @@ class BacheaCalendar {
             else if (action === 'save') this.saveItineraryStop();
             else if (action === 'cancel') { this.itineraryForm = null; this.renderItinerary(); }
             else if (action === 'day-edit') this.openItineraryDayForm(Number(btn.dataset.day));
+            else if (action === 'page-prev' || action === 'page-next') {
+                this.captureItineraryForm(); // quello che si stava scrivendo resta
+                this.itineraryPage = (this.itineraryPage || 0) + (action === 'page-next' ? 1 : -1);
+                this.renderItinerary();
+                document.getElementById('itineraryHint').scrollIntoView({ block: 'nearest' });
+            }
             else if (action === 'day-save') this.saveItineraryDay();
             else if (action === 'day-cancel') { this.itineraryDayForm = null; this.renderItinerary(); }
         });
@@ -2304,6 +2308,7 @@ class BacheaCalendar {
     listenItinerary(eventId) {
         this.stopItinerary();
         this.itineraryEventId = eventId;
+        this.itineraryPage = 0; // si parte dai primi giorni
         this.itineraryRef = database.ref(`itineraries/${eventId}`);
         this.itineraryListener = this.itineraryRef.on('value', (snapshot) => {
             this.itinerary = snapshot.val() || {};
@@ -2336,6 +2341,7 @@ class BacheaCalendar {
         this.itineraryDays = {};
         this.itineraryForm = null;
         this.itineraryDayForm = null;
+        this.itineraryPage = 0;
         const box = document.getElementById('itineraryDays');
         if (box) box.innerHTML = '';
     }
@@ -2386,6 +2392,18 @@ class BacheaCalendar {
         this.ensureUserNames([...new Set(stops.map(stop => stop.by).filter(Boolean))]);
         const tripDays = this.daysBetweenKeys(event.date, event.endDate) + 1;
         const totalDays = Math.max(tripDays, ...stops.map(stop => stop.day + 1));
+        // A pagine: 2 giorni alla volta, con ◀ ▶ (sul telefono tutti insieme non ci stanno)
+        const PAGE = 2;
+        const maxPage = Math.max(0, Math.ceil(totalDays / PAGE) - 1);
+        this.itineraryPage = Math.min(Math.max(0, this.itineraryPage || 0), maxPage);
+        const firstDay = this.itineraryPage * PAGE;
+        const lastDay = Math.min(totalDays, firstDay + PAGE) - 1;
+        const pagerHtml = totalDays > PAGE ? `
+            <div class="itinerary-pager">
+                <button type="button" data-action="page-prev" title="Giorni precedenti" ${this.itineraryPage === 0 ? 'disabled' : ''}>◀</button>
+                <span>Giorni ${firstDay + 1}${lastDay > firstDay ? `–${lastDay + 1}` : ''} di ${totalDays}</span>
+                <button type="button" data-action="page-next" title="Giorni successivi" ${this.itineraryPage === maxPage ? 'disabled' : ''}>▶</button>
+            </div>` : '';
 
         document.getElementById('itineraryHint').textContent = canEdit
             ? '🗺️ Il viaggio giorno per giorno: cosa si fa, gli spostamenti, dove si dorme e le tappe (con il costo a persona, se c\'è).'
@@ -2434,7 +2452,7 @@ class BacheaCalendar {
             html += `<div class="itinerary-total${cls}">${line}</div>`;
         }
 
-        for (let day = 0; day < totalDays; day++) {
+        for (let day = firstDay; day <= lastDay; day++) {
             const dayStops = stops.filter(stop => stop.day === day);
             const afterReturn = day >= tripDays;
             const info = dayInfo[day] || {};
@@ -2479,6 +2497,7 @@ class BacheaCalendar {
             else if (canEdit && !afterReturn) html += `<button type="button" class="itinerary-add" data-action="add" data-day="${day}">➕ Tappa</button>`;
             html += '</div>';
         }
+        html += pagerHtml; // ◀ ▶ solo sotto i giorni
         box.innerHTML = html;
     }
 
@@ -2676,6 +2695,7 @@ class BacheaCalendar {
 
         document.getElementById('modal').classList.add('active');
         document.getElementById('modal').style.display = 'flex';
+        document.querySelector('#modal .modal-content').scrollTop = 0; // finestra a misura fissa: si riparte dall'inizio
         document.getElementById('eventTitle').focus();
     }
 
@@ -5962,6 +5982,7 @@ class BacheaCalendar {
 
         document.getElementById('editModal').classList.add('active');
         document.getElementById('editModal').style.display = 'flex';
+        document.querySelector('#editModal .modal-content').scrollTop = 0; // finestra a misura fissa: si riparte dall'inizio
     }
 
     loadAndDisplayChatMessages(eventId) {
@@ -6591,6 +6612,7 @@ class BacheaCalendar {
         const modal = document.getElementById('proposalModal');
         modal.classList.add('active');
         modal.style.display = 'flex';
+        modal.querySelector('.modal-content').scrollTop = 0; // finestra a misura fissa: si riparte dall'inizio
     }
 
     closeProposalChat() {
@@ -7352,6 +7374,11 @@ class BacheaCalendar {
             });
     }
 }
+
+// Valori fissi dei viaggi (0.7.0), assegnati dopo la classe: i campi "static" dentro la classe
+// non funzionano sui browser vecchi (Safari prima della 14.1) e lì bloccherebbero tutta l'app
+BacheaCalendar.MAX_TRIP_DAYS = 60; // un viaggio dura al massimo 60 giorni (calendario e controlli del modulo)
+BacheaCalendar.TRIP_IMAGE = 'immagini/viaggio.svg'; // copertina fissa dei viaggi
 
 // Inizializza il calendario
 let bacheaInstance = null;

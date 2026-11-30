@@ -39,7 +39,8 @@
 
    🗺️ Itinerario
       • Apri il viaggio e vai sulla scheda 🗺️ Itinerario:
-        i giorni del viaggio uno sotto l'altro (Giorno 1, Giorno 2…)
+        i giorni del viaggio due alla volta (Giorno 1, Giorno 2…),
+        con ◀ ▶ per andare avanti e indietro
       • In ogni giorno tocca "📝 Programma del giorno" per scrivere
         cosa si fa, come ci si sposta e dove si dorme quella notte
       • Tocca "➕ Tappa" e scrivi l'ora (facoltativa), dove, una nota
@@ -52,3 +53,11 @@
         o togliere 🗑️
       • Se il viaggio si sposta, le tappe restano
         al loro giorno del viaggio
+
+🔧 CORREZIONI
+
+   🪟 Finestre sempre della stessa misura
+      • Le finestre di eventi, viaggi e proposte non cambiano più
+        misura a seconda dei campi o della scheda aperta:
+        sono sempre grandi uguali e, se il contenuto è lungo,
+        si scorre dentro
