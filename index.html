@@ -68,16 +68,42 @@
                     <div id="menuDropdown" style="display: none; position: absolute; top: 100%; right: 0; background: white; border-radius: 8px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); min-width: 200px; z-index: 1000; margin-top: 5px;">
                         <button id="userProfileBtn" style="width: 100%; padding: 12px 16px; border: none; background: none; text-align: left; cursor: pointer; font-size: 0.95rem; color: #2196f3; font-weight: 600; border-bottom: 1px solid #eee; transition: background 0.2s;">👤 Utente</button>
                         <button id="avatarBtn" style="width: 100%; padding: 12px 16px; border: none; background: none; text-align: left; cursor: pointer; font-size: 0.95rem; color: #333; border-bottom: 1px solid #eee; transition: background 0.2s;">🧍 Omino</button>
-                        <button id="settingsBtn" style="width: 100%; padding: 12px 16px; border: none; background: none; text-align: left; cursor: pointer; font-size: 0.95rem; color: #333; border-bottom: 1px solid #eee; transition: background 0.2s;">🎨 Visualizzazione</button>
                         <button id="guideBtn" style="width: 100%; padding: 12px 16px; border: none; background: none; text-align: left; cursor: pointer; font-size: 0.95rem; color: #333; border-bottom: 1px solid #eee; transition: background 0.2s;">📖 Modo d'uso</button>
                         <button id="infoBtn" style="width: 100%; padding: 12px 16px; border: none; background: none; text-align: left; cursor: pointer; font-size: 0.95rem; color: #333; border-bottom: 1px solid #eee; transition: background 0.2s;">ℹ️ Info</button>
                         <button id="newsBtn" style="width: 100%; padding: 12px 16px; border: none; background: none; text-align: left; cursor: pointer; font-size: 0.95rem; color: #333; border-bottom: 1px solid #eee; transition: background 0.2s;">📰 News</button>
                         <button id="adminBtn" style="display: none; width: 100%; padding: 12px 16px; border: none; background: none; text-align: left; cursor: pointer; font-size: 0.95rem; color: #c62828; border-bottom: 1px solid #eee; transition: background 0.2s;">🛠️ Amministrazione</button>
                     </div>
                 </div>
-                <button id="viewToggleBtn" class="view-toggle" style="display: none;">📋 Lista</button>
+                <!-- Interruttore Calendario / Lista (0.7.1): la levetta va verso la vista attiva -->
+                <div id="viewSwitch" class="view-switch" role="switch" tabindex="0" aria-checked="false" aria-label="Vista: Calendario o Lista">
+                    <span class="view-switch-label" data-view="calendar">📅 Calendario</span>
+                    <span class="view-switch-track"><span class="view-switch-knob"></span></span>
+                    <span class="view-switch-label" data-view="list">📋 Lista</span>
+                </div>
             </div>
         </header>
+
+        <!-- Barra filtri (0.7.1): sempre visibile sopra calendario e lista; il pannello si apre con "🔍 Filtri" -->
+        <div id="filterBar" class="filter-bar">
+            <div class="filter-bar-row">
+                <button type="button" id="filterToggleBtn" class="filter-toggle" aria-expanded="false" aria-controls="filterPanel">🔍 Filtri<span id="filterCount" class="filter-count"></span></button>
+                <div id="filterChips" class="filter-chips"></div>
+                <button type="button" id="filterResetBtn" class="filter-reset" style="display: none;">Azzera</button>
+            </div>
+            <div id="filterPanel" class="filter-panel" style="display: none;">
+                <div class="filter-section-title">Filtri rapidi</div>
+                <div class="filter-options">
+                    <button type="button" class="filter-opt" data-filter="mine">🙋 Partecipo</button>
+                    <button type="button" class="filter-opt" data-filter="created">✏️ Creati da me</button>
+                </div>
+                <div class="filter-section-title">Categorie <span class="filter-hint">(tocca per nascondere o mostrare)</span></div>
+                <div id="filterCategories" class="filter-options"></div>
+                <div class="filter-panel-buttons">
+                    <button type="button" id="filterPanelReset" class="filter-panel-reset">Azzera tutto</button>
+                    <button type="button" id="filterPanelClose" class="filter-panel-close">Chiudi</button>
+                </div>
+            </div>
+        </div>
 
         <div id="listView" class="list-view" style="display: none;">
             <div id="eventsList" class="events-list"></div>
@@ -237,6 +263,43 @@
         .modal-content, .info-content, .settings-content, #adminContent, #notificationsModal > div { overscroll-behavior: contain; }
         /* Visualizzazione: Calendario / Lista */
         .view-choice { display: flex; gap: 8px; }
+        /* Barra filtri (0.7.1) */
+        .filter-bar { background: #fff; color: #333; border-radius: 12px; padding: 8px 10px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.12); }
+        #filterBar .filter-bar-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+        #filterBar .filter-toggle { flex: 0 0 auto; padding: 8px 12px; border: none; border-radius: 8px; background: #667eea; color: #fff; font-weight: 700; font-size: 0.92rem; cursor: pointer; white-space: nowrap; }
+        #filterBar .filter-toggle[aria-expanded="true"] { background: #4a3aa8; }
+        #filterBar .filter-count { display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 5px; border-radius: 9px; background: #fff; color: #4a3aa8; font-size: 0.78rem; line-height: 18px; text-align: center; }
+        #filterBar .filter-count:empty { display: none; }
+        #filterBar .filter-chips { flex: 1 1 160px; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+        #filterBar .filter-chips::-webkit-scrollbar { display: none; }
+        #filterBar .filter-chips:empty::before { content: 'Stai vedendo tutto'; color: #999; font-size: 0.85rem; align-self: center; white-space: nowrap; }
+        #filterBar .filter-chip { flex: 0 0 auto; padding: 5px 10px; border: none; border-radius: 14px; background: #eef0ff; color: #4a3aa8; font-weight: 600; font-size: 0.8rem; cursor: pointer; white-space: nowrap; }
+        #filterBar .filter-reset { flex: 0 0 auto; padding: 6px 10px; border: none; background: none; color: #c62828; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+        #filterBar .filter-panel { border-top: 1px solid #eee; margin-top: 8px; padding-top: 6px; }
+        #filterBar .filter-section-title { font-weight: 700; font-size: 0.82rem; color: #4a3aa8; margin: 8px 0 6px; text-transform: uppercase; letter-spacing: 0.03em; }
+        #filterBar .filter-hint { font-weight: 400; text-transform: none; color: #999; letter-spacing: 0; }
+        #filterBar .filter-options { display: flex; flex-wrap: wrap; gap: 6px; }
+        #filterBar .filter-opt { padding: 7px 12px; border: 2px solid #c5cbf5; border-radius: 18px; background: #fff; color: #4a3aa8; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+        #filterBar .filter-opt.active { background: #667eea; border-color: #667eea; color: #fff; }
+        #filterBar .filter-cat { padding: 6px 12px; border: 2px solid transparent; border-radius: 18px; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+        #filterBar .filter-cat.off { background: #f1f1f1 !important; color: #999 !important; border: 2px dashed #ccc; text-decoration: line-through; }
+        #filterBar .filter-panel-buttons { display: flex; gap: 8px; margin-top: 12px; }
+        #filterBar .filter-panel-buttons button { flex: 1; height: 38px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
+        #filterBar .filter-panel-reset { background: #ffebee; color: #c62828; }
+        #filterBar .filter-panel-close { background: #eee; color: #333; }
+        #eventsList .empty-list-reset { display: block; margin: 10px auto 0; padding: 8px 16px; border: none; border-radius: 8px; background: #667eea; color: #fff; font-weight: 600; cursor: pointer; }
+        /* Interruttore Calendario / Lista sotto 🔔 ⚙️ e Installa app */
+        .view-switch { display: inline-flex; align-items: center; gap: 8px; color: white; font-weight: 600; font-size: 0.9rem; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+        .view-switch:focus-visible { outline: 2px solid white; outline-offset: 4px; border-radius: 6px; }
+        .view-switch-label { opacity: 0.55; transition: opacity 0.25s ease; white-space: nowrap; }
+        .view-switch-label.active { opacity: 1; }
+        .view-switch-track { position: relative; flex: 0 0 auto; width: 46px; height: 24px; border-radius: 12px; background: rgba(255,255,255,0.3); border: 2px solid rgba(255,255,255,0.85); box-sizing: border-box; }
+        .view-switch-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.3); transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
+        .view-switch.list .view-switch-knob { transform: translateX(22px); }
+        @media (max-width: 768px) {
+            header > div:last-child { flex-wrap: wrap !important; }
+            header > div:last-child > #viewSwitch { width: 100%; justify-content: center; margin-top: 4px; }
+        }
         .view-choice-btn { flex: 1; padding: 10px; border: 2px solid #667eea; background: white; color: #667eea; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.95rem; }
         .view-choice-btn.active { background: #667eea; color: white; }
         /* Info: rilasci precedenti apribili */
@@ -256,6 +319,28 @@
         .admin-tab.active { background: #667eea; color: white; }
         .admin-user { background: #f7f7fb; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
         .admin-action { padding: 6px 10px; border: none; border-radius: 6px; background: #667eea; color: white; cursor: pointer; font-size: 0.85rem; }
+        /* Numeri di un utente (pagina Amministrazione → Utenti): griglia di riquadri */
+        .user-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 6px 0; }
+        .user-stats div { background: #fff; border: 1px solid #eee; border-radius: 6px; padding: 4px 2px; text-align: center; min-width: 0; }
+        .user-stats b { display: block; font-size: 0.85rem; color: #333; white-space: nowrap; }
+        .user-stats span { display: block; font-size: 0.65rem; color: #888; line-height: 1.15; }
+        /* Funzioni usate da un utente (pagina Amministrazione → Utenti) */
+        .feat-details { font-size: 0.8rem; color: #444; margin: 2px 0 6px; }
+        .feat-details summary { cursor: pointer; display: flex; align-items: center; gap: 8px; list-style: none; }
+        .feat-details summary::-webkit-details-marker { display: none; }
+        .feat-details summary::before { content: '▸'; color: #667eea; }
+        .feat-details[open] summary::before { content: '▾'; }
+        .feat-bar { flex: 1; max-width: 120px; height: 6px; background: #eee; border-radius: 3px; overflow: hidden; }
+        .feat-bar i { display: block; height: 100%; background: #66bb6a; }
+        .feat-legend { margin: 6px 0 4px; color: #888; font-size: 0.75rem; }
+        .feat-group { margin-top: 8px; }
+        .feat-group-title { font-weight: 700; color: #4a3aa8; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 4px; }
+        .feat-group-title span { font-weight: 600; color: #999; margin-left: 4px; }
+        .feat-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+        .feat-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 12px; font-size: 0.75rem; line-height: 1.3; }
+        .feat-chip.on { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; }
+        .feat-chip.on b { background: #2e7d32; color: #fff; border-radius: 8px; padding: 0 5px; font-size: 0.7rem; }
+        .feat-chip.off { background: #fafafa; color: #9e9e9e; border: 1px dashed #ccc; }
         .admin-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 8px; }
         .admin-cards div { background: #f7f7fb; border-radius: 8px; padding: 8px; text-align: center; }
         .admin-cards b { display: block; font-size: 1.4rem; color: #667eea; }
@@ -498,13 +583,6 @@
         <div class="settings-content">
             <div class="settings-header">🎨 Visualizzazione</div>
 
-            <div class="settings-input-group">
-                <label>🗂️ Come vuoi vedere gli eventi</label>
-                <div class="view-choice">
-                    <button type="button" class="view-choice-btn" data-view="calendar">📅 Calendario</button>
-                    <button type="button" class="view-choice-btn" data-view="list">📋 Lista</button>
-                </div>
-            </div>
             <p class="settings-subtitle">Mostra solo le categorie che ti interessano</p>
 
             <div class="settings-input-group">

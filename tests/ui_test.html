@@ -158,6 +158,7 @@
         if (!check('Accesso con l\'utente di prova', await login(user, pass))) { summary.textContent = '⛔ Fermata: accesso non riuscito'; return; }
         const a = app();
         await cleanup(); // avanzi di prove precedenti
+        if (a.resetFilters) a.resetFilters(); // si parte vedendo tutto (filtri salvati sul dispositivo)
         await waitFor(() => !visible($('authModal')), 5000);
         ['videoModal', 'pendingModal'].forEach(id => { if (visible($(id)) && $('videoSkipBtn')) $('videoSkipBtn').click(); });
 
@@ -173,6 +174,27 @@
         check('Campi dell\'evento visibili', visible($('eventFieldsBlock')) && !visible($('tripFieldsBlock')));
         check('Ci sono nome, data, ora, luogo, categoria, quota, note e link',
             ['eventTitle', 'eventDate', 'eventTime', 'eventLocation', 'addCategorySelect', 'eventFee', 'eventNotes', 'eventLinkContainer'].every(id => $(id)));
+        // Chi crea l'evento è già partecipante, il primo della lista (0.7.1)
+        $('eventTitle').value = `${PREFIX} evento`;
+        $('noteForm').querySelector('button[type=submit]').click();
+        const ev = await waitFor(() => Object.values(a.events).find(e => e && e.title === `${PREFIX} evento`));
+        await closePopup();
+        check('Evento salvato con il creatore come partecipante', ev && Object.keys(ev.participants || {}).join() === a.userId);
+        if (ev) {
+            a.openEditModal(ev.id);
+            await waitFor(() => visible($('editModal')));
+            await waitFor(() => $('editParticipantsList').querySelector('.btn-remove-participant')); // l'elenco si disegna dopo i nomi
+            check('Partecipanti: 1, e "Non posso più" per il creatore', $('participantCountDisplay').textContent === '1'
+                && $('editParticipantsList').textContent.includes('(tu)') && !!$('editParticipantsList').querySelector('.btn-remove-participant'),
+                `conteggio ${$('participantCountDisplay').textContent}`);
+            $('editParticipantsList').querySelector('.btn-remove-participant').click();
+            const left = await waitFor(() => a.events[ev.id] && !Object.keys(a.events[ev.id].participants || {}).length);
+            check('Con "Non posso più" il creatore si toglie', !!left && $('participantCountDisplay').textContent === '0');
+            a.closeEditModal();
+            await a.deleteNote(ev.id);
+        }
+        a.openModal(start);
+        await waitFor(() => visible($('modal')));
 
         // ---------- Viaggio ----------
         section('Nuovo viaggio');
@@ -203,10 +225,25 @@
             && trip.destination === 'Napoli' && trip.cost === 100 && trip.maxParticipants === 4 && trip.notes === 'Documento valido',
             JSON.stringify({ type: trip.type, date: trip.date, endDate: trip.endDate, origin: trip.origin, destination: trip.destination, cost: trip.cost, max: trip.maxParticipants }));
         check('Niente ora, luogo e quota dell\'evento', trip.time === undefined && trip.location === undefined && trip.fee === undefined);
+        check('Il creatore è già partecipante del viaggio', Object.keys(trip.participants || {}).join() === a.userId);
+        // Chat leggere (0.7.1): si ascoltano solo le chat che ti riguardano
+        check('La chat del viaggio è tra quelle ascoltate', await waitFor(() => a.chatListeners && a.chatListeners[trip.id], 4000));
+        const notMine = Object.values(a.events).find(e => e && !a.getParticipantIds(e).includes(a.userId));
+        check('Le chat degli eventi a cui non partecipi non si scaricano', !notMine || !a.chatListeners[notMine.id]);
 
         // ---------- Calendario ----------
         section('Calendario e lista');
         a.setView(false);
+        await sleep(300);
+        // Interruttore Calendario / Lista (0.7.1)
+        check('Interruttore verso Calendario', !$('viewSwitch').classList.contains('list') && $('viewSwitch').querySelector('.view-switch-label.active').dataset.view === 'calendar');
+        $('viewSwitch').click();
+        await waitFor(() => visible($('listView')));
+        check('Un tocco passa a Lista', a.isListView && $('viewSwitch').classList.contains('list') && !visible($('calendarView')));
+        $('viewSwitch').click();
+        await waitFor(() => visible($('calendarView')));
+        check('Un altro tocco torna a Calendario', !a.isListView && !$('viewSwitch').classList.contains('list'));
+        check('In Visualizzazione non ci sono più i tasti Calendario e Lista', !doc().querySelector('.view-choice-btn'));
         await sleep(600); // il cambio di vista ridisegna il mese corrente
         a.currentDate = new Date(start.getFullYear(), start.getMonth(), 1);
         a.render();
@@ -219,13 +256,39 @@
         check('Numerino nel giorno di partenza', !!dayEl);
         (dayEl || startDay()).click();
         await waitFor(() => visible($('dayModal')));
-        const firstItem = $('dayModalList').querySelector('.day-modal-item');
-        check('Finestra del giorno: il viaggio è il primo', firstItem && firstItem.textContent.includes(`${PREFIX} viaggio`));
+        // Nella finestra del giorno prima tutti i viaggi (✈️ al posto dell'ora), poi gli eventi
+        const dayItems = [...$('dayModalList').querySelectorAll('.day-modal-item')];
+        const isTripItem = el => el.querySelector('.day-modal-time').textContent.includes('✈️');
+        const firstEvent = dayItems.findIndex(el => !isTripItem(el));
+        check('Finestra del giorno: c\'è il viaggio, e i viaggi vengono prima degli eventi',
+            dayItems.some(el => el.textContent.includes(`${PREFIX} viaggio`) && isTripItem(el))
+            && (firstEvent === -1 || dayItems.slice(firstEvent).every(el => !isTripItem(el))));
         a.closeDayModal();
         a.setView(true);
         const listItem = await waitFor(() => [...$('eventsList').querySelectorAll('.event-item')].find(x => x.textContent.includes(`${PREFIX} viaggio`)));
         check('Lista: "Dal … al …", Roma → Napoli e budget', listItem && /Dal .* al .*3 giorni/.test(listItem.textContent) && listItem.textContent.includes('Roma → Napoli')
             && listItem.textContent.includes('Budget: 100 € a persona'), listItem ? listItem.innerText.replace(/\n/g, ' | ') : '');
+        // Barra filtri (0.7.1)
+        check('Barra filtri visibile, senza filtri: "Stai vedendo tutto"', visible($('filterBar')) && $('filterChips').children.length === 0);
+        check('Nel menu ⚙️ non c\'è più 🎨 Visualizzazione', !$('settingsBtn'));
+        $('filterToggleBtn').click();
+        check('"🔍 Filtri" apre il pannello', visible($('filterPanel')));
+        check('Nel pannello solo Partecipo, Creati da me e Categorie',
+            $('filterPanel').querySelectorAll('.filter-opt').length === 2 && !$('filterSearch') && !!$('filterCategories').children.length);
+        const listedIds = () => [...$('eventsList').querySelectorAll('.event-item')].map(el => el.getAttribute('data-event-id'));
+        const allCount = listedIds().length;
+        $('filterPanel').querySelector('.filter-opt[data-filter="created"]').click();
+        const mineOnly = await waitFor(() => { const ids = listedIds();
+            return ids.length && ids.every(id => a.events[id] && a.events[id].creatorId === a.userId) ? ids : null; }, 4000);
+        check('Creati da me: solo eventi creati da me, c\'è il viaggio di prova', mineOnly && mineOnly.includes(trip.id) && $('filterCount').textContent === '1');
+        $('filterPanel').querySelector('.filter-cat[data-color="color-trip"]').click();
+        check('Categoria Viaggi nascosta: il viaggio sparisce, numero 2',
+            await waitFor(() => !listedIds().includes(trip.id) && $('filterCount').textContent === '2', 4000));
+        $('filterChips').querySelector('.filter-chip[data-clear="categories"]').click();
+        check('Il ✕ toglie solo quel filtro', await waitFor(() => listedIds().includes(trip.id) && $('filterCount').textContent === '1', 4000));
+        $('filterResetBtn').click();
+        check('Azzera: si vede di nuovo tutto', await waitFor(() => $('filterCount').textContent === '' && listedIds().length === allCount, 4000));
+        a.toggleFilterPanel(false);
         a.setView(false);
 
         // ---------- Modifica e itinerario ----------
@@ -286,6 +349,7 @@
         const gone = await waitFor(() => !a.events[trip.id]);
         const [stops, days] = await Promise.all([db.ref(`itineraries/${trip.id}`).once('value'), db.ref(`itineraryDays/${trip.id}`).once('value')]);
         check('Viaggio, tappe e programma cancellati', gone && !stops.exists() && !days.exists());
+        check('La sua chat non si ascolta più', await waitFor(() => !a.chatListeners[trip.id], 4000));
 
         // ---------- Viaggio senza data ----------
         section('Viaggio senza data');
@@ -342,6 +406,7 @@
             report(false, 'La prova si è interrotta', String(error && error.stack || error));
         } finally {
             try {
+                try { if (app() && app().resetFilters) app().resetFilters(); } catch (e) { /* app non pronta */ }
                 const removed = await cleanup();
                 section('Pulizia');
                 report(true, 'Dati di prova cancellati', removed ? `${removed} percorsi tolti` : 'niente da togliere');

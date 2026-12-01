@@ -96,6 +96,9 @@
       "$chatId": {
         ".write": "(auth != null && !newData.exists() && !newData.parent().parent().child('events/' + $chatId).exists() && !newData.parent().parent().child('proposals/' + $chatId).exists() && (root.child('events/' + $chatId).exists() ? root.child('events/' + $chatId + '/creatorId').val() === auth.uid || root.child('roles/' + auth.uid).val() === 'admin' : (root.child('proposals/' + $chatId).exists() ? root.child('proposals/' + $chatId + '/creatorId').val() === auth.uid || root.child('roles/' + auth.uid).val() === 'admin' : true))) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
         "messages": {
+          ".indexOn": [
+            "timestamp"
+          ],
           "$messageId": {
             ".write": "((auth != null && !data.exists() && newData.exists() && (root.child('events/' + $chatId).exists() ? root.child('events/' + $chatId + '/participants/' + auth.uid).val() === true : root.child('proposals/' + $chatId).exists())) || (auth != null && !newData.exists() && root.child('roles/' + auth.uid).val() === 'admin')) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
             ".validate": "newData.hasChildren(['deviceId', 'name', 'text', 'timestamp']) && newData.child('deviceId').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length <= 300"
@@ -309,6 +312,17 @@
         },
         "lang": {
           ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "tripsCreated": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "tripProposalsCreated": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "features": {
+          "$feature": {
+            ".validate": "$feature.matches(/^[a-z_]{1,30}$/) && newData.isNumber() && newData.val() >= 0"
+          }
         },
         "$other": {
           ".validate": false

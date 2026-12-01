@@ -125,6 +125,8 @@ try:
     ev = {'id': eid, 'date': '2099-12-31', 'title': 'Prova regole', 'time': '20:30', 'location': 'Qui', 'notes': 'n',
           'fee': 10, 'color': 'color-teal', 'link': 'https://example.com', 'creatorId': A['uid'], 'createdAt': now}
     check('A crea un evento', 'permesso', A, 'PUT', f'events/{eid}', ev)
+    check('A crea un evento già partecipante (0.7.1)', 'permesso', A, 'PUT', f'events/{eid}', {**ev, 'participants': {A['uid']: True}})
+    check('A si toglie dal proprio evento', 'permesso', A, 'DELETE', f'events/{eid}/participants/{A["uid"]}')
     eid2 = eid + 'x'
     tid = eid + 'trip'
     check('A crea un evento a nome di B', 'bloccato', A, 'PUT', f'events/{eid2}', {**ev, 'id': eid2, 'creatorId': B['uid']})
@@ -316,6 +318,12 @@ try:
     check('Dispositivo di 121 caratteri', 'bloccato', B, 'PUT', f'stats/{B["uid"]}/device', 'D' * 121)
     check('Versione in formato sbagliato', 'bloccato', B, 'PUT', f'stats/{B["uid"]}/appVersion', 'ultima')
     check('B salva schermo e lingua', 'permesso', B, 'PATCH', f'stats/{B["uid"]}', {'screen': '390×844 · 3x', 'lang': 'it-IT · Europe/Rome'})
+    # 0.7.1: viaggi contati a parte e uso delle funzioni
+    check('B conta viaggi e viaggi proposti', 'permesso', B, 'PATCH', f'stats/{B["uid"]}', {'tripsCreated': 1, 'tripProposalsCreated': 2})
+    check('B conta l\'uso di due funzioni', 'permesso', B, 'PATCH', f'stats/{B["uid"]}', {'features/filters_open': 3, 'features/trip_open': 1})
+    check('Funzione con nome non valido', 'bloccato', B, 'PUT', f'stats/{B["uid"]}/features/Apri-Filtri', 1)
+    check('Uso di una funzione negativo', 'bloccato', B, 'PUT', f'stats/{B["uid"]}/features/filters_open', -1)
+    check('B scrive l\'uso delle funzioni di A', 'bloccato', B, 'PUT', f'stats/{A["uid"]}/features/filters_open', 1)
 
     # Registro degli errori (0.6.1): errors/{uid}/{id}, solo aggiunte proprie e cancellazioni; lo legge l'admin
     err = {'msg': 'TypeError: prova', 'where': 'script.js:1:1', 'at': now, 'version': '0.6.1',

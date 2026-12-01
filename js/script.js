@@ -84,6 +84,7 @@ class BacheaCalendar {
         this.editingNote = null; // Evento aperto nel modal di modifica: {id, dateKey}
         this.isListView = false; // Toggle tra calendario e lista
         this.visibleColors = this.loadColorFilters(); // Colori visibili
+        this.filters = this.loadFilters(); // Filtri rapidi della barra filtri (0.7.1)
         this.eventImageData = null;
         this.imageCache = {}; // Cache immagini: `${eventId}:${imageVersion}` -> dataURL
         this.currentEventLink = ''; // Link in aggiunta
@@ -431,7 +432,7 @@ class BacheaCalendar {
         // Iscritto non ancora approvato: vede solo la schermata di attesa, il resto della Bacheca non parte
         if (this.showWelcomeVideo) {
             this.showWelcomeVideo = false;
-            await this.playVideo(); // la guida: finisce con "Salta" o "Fine"
+            await this.playVideo('usage'); // appena registrato: la guida all'uso (finisce con "Salta" o "Fine")
         }
         if (!this.isApproved) await this.showPendingScreen(); // non finisce: all'approvazione la pagina si ricarica
     }
@@ -439,15 +440,28 @@ class BacheaCalendar {
     // ===== 📘 Guida "come funziona" a schede (0.6.1) =====
     // Immagini in immagini/guida/01.jpg ... e scritte qui sotto (una per immagine, nello stesso ordine).
     // Per cambiare la guida: sostituire le immagini e/o modificare le scritte.
-    getGuideSlides() {
+    // Due guide (0.7.1): 'registration' (prima di registrarsi, dal pulsante "❓ Guida") e 'usage' (l'uso dell'app:
+    // dopo la registrazione e da ⚙️ → ℹ️ Info). Immagini in immagini/guida/, una scritta per immagine.
+    getGuideSlides(part = 'usage') {
+        const img = name => `immagini/guida/${name}.jpg`;
+        if (part === 'registration') {
+            return [
+                { img: img('registrazione'), text: 'Prima di entrare: ecco come ci si registra' },
+                { img: img('02'), text: 'Registrati con username, nome e password' },
+                { img: img('03'), text: 'Aspetta di essere approvato: poi la Bacheca si apre da sola, con la guida all\'uso' }
+            ];
+        }
         return [
             'Benvenuto! Ecco come funziona la Bacheca',
-            'Registrati con username, nome e password',
-            'Aspetta di essere approvato: poi la Bacheca si apre da sola',
+            null, null, // 02 e 03: registrazione (sono nell'altra guida)
             'In alto vedi chi è collegato: ogni omino ha il suo nome',
             'Nella Lista trovi tutti gli eventi in ordine di data',
-            'Oppure guardali nel Calendario',
-            'Crea un evento: nome, data, ora, luogo, categoria e quota',
+            'Oppure nel Calendario: passi dall\'uno all\'altro con l\'interruttore in alto. I viaggi sono strisce',
+            'Con 🔍 Filtri scegli cosa vedere: Partecipo, Creati da me e le categorie',
+            'Crea un evento (nome, data, ora, luogo…) oppure, in alto, scegli ✈️ Viaggio',
+            'Il viaggio ha i suoi campi: da dove a dove, partenza e ritorno, budget a persona e posti',
+            'Nell\'Itinerario scrivete giorno per giorno programma, spostamenti, notti e tappe con i costi',
+            'Non sapete ancora quando partire? Con "Viaggio senza data" proponete e votate i periodi',
             'Tocca un evento per vedere tutti i dettagli',
             'In Partecipanti ti iscrivi e chatti con gli altri',
             'Non sapete ancora il giorno? Proponete le date…',
@@ -456,16 +470,17 @@ class BacheaCalendar {
             'Gli omini si salutano e possono parlare',
             'Dal menu, Omino: fai dire qualcosa al tuo omino',
             'Chi esce va via da una porta. Se sei solo, il tuo omino dorme',
-            "Nel menu trovi Utente, Omino, Visualizzazione, Modo d'uso, Info e News",
+            "Nel menu trovi Utente, Omino, Modo d'uso, Info e News",
             'In News trovi le novità di ogni versione',
             'Tutto qui! Rivedi questa guida quando vuoi da ⚙️ → ℹ️ Info'
-        ].map((text, i) => ({ img: `immagini/guida/${String(i + 1).padStart(2, '0')}.jpg`, text }));
+        ].map((text, i) => (text ? { img: img(String(i + 1).padStart(2, '0')), text } : null)).filter(Boolean);
     }
 
     // Apre la guida dalla prima scheda. Promessa risolta quando si chiude (Salta o Fine)
-    playVideo() {
+    playVideo(part = 'usage') {
+        this.trackFeature(part === 'registration' ? 'guide_registration' : 'guide_open');
         return new Promise(resolve => {
-            const slides = this.getGuideSlides();
+            const slides = this.getGuideSlides(part);
             const modal = document.getElementById('videoModal');
             const img = document.getElementById('guideImg');
             const text = document.getElementById('guideText');
@@ -486,18 +501,19 @@ class BacheaCalendar {
                 if (slides[index + 1]) new Image().src = slides[index + 1].img; // la prossima è già pronta
             };
             const go = (step) => {
-                if (index + step >= slides.length) return close();
+                if (index + step >= slides.length) return close(true);
                 index = Math.max(0, index + step);
                 show();
             };
-            const close = () => {
+            const close = (finished = false) => {
+                if (part !== 'registration') this.trackFeature(finished === true ? 'guide_done' : 'guide_skip');
                 modal.style.display = 'none';
                 document.removeEventListener('keydown', onKey);
                 modal.ontouchstart = modal.ontouchend = null;
                 resolve();
             };
             const onKey = (e) => {
-                if (e.key === 'Escape') close();
+                if (e.key === 'Escape') close(false);
                 else if (e.key === 'ArrowRight') go(1);
                 else if (e.key === 'ArrowLeft') go(-1);
             };
@@ -510,7 +526,7 @@ class BacheaCalendar {
                 touchX = null;
                 if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
             };
-            document.getElementById('videoSkipBtn').onclick = close;
+            document.getElementById('videoSkipBtn').onclick = () => close(false);
             prev.onclick = () => go(-1);
             next.onclick = () => go(1);
             document.addEventListener('keydown', onKey);
@@ -764,7 +780,7 @@ class BacheaCalendar {
                 else if (confirm !== password) setHint('registerPasswordConfirmHint', 'error', 'Le due password non coincidono.');
                 else setHint('registerPasswordConfirmHint', 'ok', '✓ Le password coincidono.');
             };
-            document.getElementById('registerGuideBtn').onclick = () => this.playVideo(); // la guida, anche prima di registrarsi
+            document.getElementById('registerGuideBtn').onclick = () => this.playVideo('registration'); // la guida alla registrazione, prima di registrarsi
             usernameInput.oninput = () => { cleanUsernameInput(); checkRegisterFields(); };
             [nameInput, passwordInput, confirmInput].forEach(input => { input.oninput = checkRegisterFields; });
             checkRegisterFields();
@@ -1042,6 +1058,8 @@ class BacheaCalendar {
         this.setupScrollLock();
         this.setupErrorLog();
         this.setupTripListeners();
+        this.setupFilterBar();
+        this.setupFeatureTracking();
         this.listenSettings();
         this.recordAppOpen();
         this.detectDevice();
@@ -1177,8 +1195,8 @@ class BacheaCalendar {
             btn.addEventListener('click', () => this.setView(btn.dataset.view === 'list'));
         });
 
-        addListener('prevBtn', 'click', () => this.previousMonth());
-        addListener('nextBtn', 'click', () => this.nextMonth());
+        addListener('prevBtn', 'click', () => { this.trackFeature('month_nav'); this.previousMonth(); });
+        addListener('nextBtn', 'click', () => { this.trackFeature('month_nav'); this.nextMonth(); });
         addListener('.btn-today', 'click', () => this.today());
 
         const closeBtn = document.getElementById('closeBtn');
@@ -1256,6 +1274,8 @@ class BacheaCalendar {
         document.querySelectorAll('.modal-tab').forEach(tab => {
             tab.addEventListener('click', (e) => {
                 const tabName = e.target.dataset.tab;
+                if (tabName === 'edit-participants-tab') this.trackFeature('participants_tab');
+                if (tabName === 'edit-itinerary-tab') this.trackFeature('itinerary_tab');
                 const modal = e.target.closest('.modal-content');
 
                 // Rimuovi active da tutti i tab e contenuti
@@ -1382,7 +1402,7 @@ class BacheaCalendar {
 
         // Info
         const infoBtn = document.getElementById('infoBtn');
-        if (infoBtn) infoBtn.addEventListener('click', () => { this.closeMenu(); this.playVideo(); });
+        if (infoBtn) infoBtn.addEventListener('click', () => { this.closeMenu(); this.playVideo('usage'); });
         const newsBtn = document.getElementById('newsBtn');
         if (newsBtn) newsBtn.addEventListener('click', () => { this.closeMenu(); this.openInfo(); });
         const guideBtn = document.getElementById('guideBtn');
@@ -1422,8 +1442,15 @@ class BacheaCalendar {
             checkbox.addEventListener('change', () => this.handleColorFilterChange());
         });
 
-        // View Toggle
-        document.getElementById('viewToggleBtn').addEventListener('click', () => this.toggleView());
+        // Interruttore Calendario / Lista: un tocco passa all'altra vista (anche con Invio o spazio)
+        const viewSwitch = document.getElementById('viewSwitch');
+        viewSwitch.addEventListener('click', () => {
+            this.trackFeature(this.isListView ? 'view_calendar' : 'view_list');
+            this.toggleView();
+        });
+        viewSwitch.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.toggleView(); }
+        });
 
         // Edit Modal
         document.getElementById('closeEditBtn').addEventListener('click', (e) => {
@@ -1728,20 +1755,19 @@ class BacheaCalendar {
     }
 
     updateViewUI() {
-        const viewToggleBtn = document.getElementById('viewToggleBtn');
         const listView = document.getElementById('listView');
         const calendarView = document.getElementById('calendarView');
+        listView.style.display = this.isListView ? 'block' : 'none';
+        calendarView.style.display = this.isListView ? 'none' : 'block';
 
-        if (this.isListView) {
-            viewToggleBtn.textContent = '📅 Calendario';
-            viewToggleBtn.classList.add('active');
-            listView.style.display = 'block';
-            calendarView.style.display = 'none';
-        } else {
-            viewToggleBtn.textContent = '📋 Lista';
-            viewToggleBtn.classList.remove('active');
-            listView.style.display = 'none';
-            calendarView.style.display = 'block';
+        // Interruttore: la levetta va verso la vista attiva, che è scritta più chiara
+        const viewSwitch = document.getElementById('viewSwitch');
+        if (viewSwitch) {
+            viewSwitch.classList.toggle('list', !!this.isListView);
+            viewSwitch.setAttribute('aria-checked', this.isListView ? 'true' : 'false');
+            viewSwitch.querySelectorAll('.view-switch-label').forEach(label => {
+                label.classList.toggle('active', (label.dataset.view === 'list') === !!this.isListView);
+            });
         }
     }
 
@@ -1829,7 +1855,7 @@ class BacheaCalendar {
 
             const dateKey = this.getDateKey(dayObj.date);
             const dayNotes = this.notes[dateKey] || [];
-            const visibleNotes = dayNotes.filter(note => this.isColorVisible(note.color));
+            const visibleNotes = dayNotes.filter(note => this.isEventVisible(note));
 
             // Aggiungi classe has-events se il giorno ha eventi visibili
             if (visibleNotes.length > 0) {
@@ -1861,7 +1887,7 @@ class BacheaCalendar {
 
                 sortedNotes.forEach((note) => {
                     // Mostra solo se il colore è visibile
-                    if (!this.isColorVisible(note.color)) return;
+                    if (!this.isEventVisible(note)) return;
                     if (this.isTrip(note)) return; // i viaggi sono la striscia sopra ai giorni
 
                     const noteEl = document.createElement('div');
@@ -1937,7 +1963,7 @@ class BacheaCalendar {
     // Pezzi di viaggio per ogni riga (settimana) del calendario: {segments: [{trip, from, to, keys, lane, starts, ends}], lanes}
     buildTripStrips(dayKeys) {
         const trips = Object.values(this.events)
-            .filter(event => this.isTrip(event) && this.isColorVisible(event.color))
+            .filter(event => this.isTrip(event) && this.isEventVisible(event))
             .sort((a, b) => a.date.localeCompare(b.date) || b.endDate.localeCompare(a.endDate) || (a.title || '').localeCompare(b.title || ''));
         const rows = [];
         for (let start = 0; start < dayKeys.length; start += 7) {
@@ -2184,9 +2210,13 @@ class BacheaCalendar {
         const { required, optional, fields } = this.checkTripFields('trip', null);
         if (!await this.checkFormFields(required, optional, 'creare il viaggio')) return;
         const id = 'evt_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-        const trip = Object.assign({ id, type: 'trip', color: 'color-trip' }, fields, { creatorId: this.userId, createdAt: Date.now() });
+        const trip = Object.assign({ id, type: 'trip', color: 'color-trip' }, fields, {
+            participants: { [this.userId]: true }, // chi crea il viaggio partecipa (può togliersi con "Non posso più")
+            creatorId: this.userId,
+            createdAt: Date.now()
+        });
         database.ref(`events/${id}`).set(trip)
-            .then(() => { this.recordStat('eventsCreated'); this.showSuccessPopup('Viaggio aggiunto con successo!'); })
+            .then(() => { this.recordStat('tripsCreated'); this.showSuccessPopup('Viaggio aggiunto con successo!'); })
             .catch(error => this.notifyWriteError('Creazione del viaggio', error));
         this.closeModal();
     }
@@ -2242,7 +2272,10 @@ class BacheaCalendar {
 
     setupTripListeners() {
         document.querySelectorAll('#eventTypeChoice .event-type-btn').forEach(btn => {
-            btn.addEventListener('click', () => this.setEventType(btn.dataset.type));
+            btn.addEventListener('click', () => {
+                if (btn.dataset.type === 'trip' && this.addEventType !== 'trip') this.trackFeature('new_trip_choice');
+                this.setEventType(btn.dataset.type);
+            });
         });
         ['trip', 'editTrip', 'proposalTripFirst', 'proposalNewTrip'].forEach(prefix => {
             document.getElementById(`${prefix}Date`).addEventListener('change', () => this.syncEndDate(prefix, true, this.getTripDaysFor(prefix)));
@@ -2271,6 +2304,7 @@ class BacheaCalendar {
             else if (action === 'cancel') { this.itineraryForm = null; this.renderItinerary(); }
             else if (action === 'day-edit') this.openItineraryDayForm(Number(btn.dataset.day));
             else if (action === 'page-prev' || action === 'page-next') {
+                this.trackFeature('itinerary_pages');
                 this.captureItineraryForm(); // quello che si stava scrivendo resta
                 this.itineraryPage = (this.itineraryPage || 0) + (action === 'page-next' ? 1 : -1);
                 this.renderItinerary();
@@ -2516,6 +2550,7 @@ class BacheaCalendar {
     }
 
     async saveItineraryStop() {
+        this.trackFeature('itinerary_stop');
         const event = this.getEditingEvent();
         const form = this.itineraryForm;
         if (!event || !form || !this.canEditItinerary(event)) return;
@@ -2553,6 +2588,7 @@ class BacheaCalendar {
     }
 
     async saveItineraryDay() {
+        this.trackFeature('itinerary_day');
         const event = this.getEditingEvent();
         const form = this.itineraryDayForm;
         if (!event || !form || !this.canEditItinerary(event)) return;
@@ -2585,6 +2621,7 @@ class BacheaCalendar {
     // Elenco degli eventi del giorno in ordine di orario: un tocco apre l'evento (non nei giorni passati),
     // "➕ Aggiungi evento" se nel giorno si possono ancora creare eventi
     openDayModal(date, dateKey, canAddEvents) {
+        this.trackFeature('day_open');
         const modal = document.getElementById('dayModal');
         const list = document.getElementById('dayModalList');
         const addBtn = document.getElementById('dayModalAddBtn');
@@ -2595,7 +2632,7 @@ class BacheaCalendar {
         const title = date.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
         document.getElementById('dayModalTitle').textContent = `📅 ${title.charAt(0).toUpperCase()}${title.slice(1)}`;
 
-        const notes = this.sortByTime((this.notes[dateKey] || []).filter(note => this.isColorVisible(note.color)));
+        const notes = this.sortByTime((this.notes[dateKey] || []).filter(note => this.isEventVisible(note)));
         list.innerHTML = '';
         const hasTrips = notes.some(note => this.isTrip(note));
         const hasEvents = notes.some(note => !this.isTrip(note));
@@ -2645,6 +2682,7 @@ class BacheaCalendar {
     }
 
     openModal(date) {
+        this.trackFeature('new_open');
         // Controlla se la data è oggi o nel passato
         const today = new Date();
         today.setHours(0, 0, 0, 0);
@@ -2764,6 +2802,7 @@ class BacheaCalendar {
             if (removeBtn) {
                 removeBtn.addEventListener('click', (e) => {
                     e.preventDefault();
+                    this.trackFeature('leave');
                     this.editParticipantsList = this.editParticipantsList.filter(p => p !== this.userId);
                     this.renderEditParticipants();
                     this.updateChatInputVisibility(this.editParticipantsList);
@@ -2875,6 +2914,7 @@ class BacheaCalendar {
     }
 
     saveCrop() {
+        this.trackFeature('image_add');
         if (!this.cropper) return;
 
         // Limita la risoluzione (3:1) e comprimi per occupare meno spazio
@@ -3307,6 +3347,7 @@ class BacheaCalendar {
             color: this.selectedColor,
             link: link.error ? '' : link.value,
             imageVersion: imageVersion,
+            participants: { [this.userId]: true }, // chi crea l'evento partecipa (può togliersi con "Non posso più")
             creatorId: this.userId,
             createdAt: Date.now()
         };
@@ -3399,6 +3440,8 @@ class BacheaCalendar {
 
     // Immagini: salvate a parte in eventImages/{eventId}.
     // Nell'evento resta solo imageVersion (timestamp), che cambia a ogni nuova immagine.
+    // 0.7.1: ogni immagine si scarica una volta sola e resta salvata sul telefono (IndexedDB "bacheca-immagini",
+    // chiave "id:imageVersion"); si riscarica solo se cambia (nuova imageVersion)
     getEventImage(event) {
         if (!event || !event.id) return Promise.resolve(null);
         if (!event.imageVersion) return Promise.resolve(null);
@@ -3406,25 +3449,83 @@ class BacheaCalendar {
         const cacheKey = `${event.id}:${event.imageVersion}`;
         if (this.imageCache[cacheKey]) return Promise.resolve(this.imageCache[cacheKey]);
 
-        return database.ref(`eventImages/${event.id}`).once('value')
-            .then(snapshot => {
+        return this.readStoredImage(cacheKey).then(stored => {
+            if (stored) {
+                this.imageCache[cacheKey] = stored;
+                return stored;
+            }
+            return database.ref(`eventImages/${event.id}`).once('value').then(snapshot => {
                 const image = snapshot.val();
-                if (image) this.imageCache[cacheKey] = image;
+                if (image) {
+                    this.imageCache[cacheKey] = image;
+                    this.storeImage(cacheKey, image);
+                }
                 return image;
-            })
-            .catch(error => {
-                console.error('Errore caricamento immagine:', error);
-                return null;
             });
+        }).catch(error => {
+            console.error('Errore caricamento immagine:', error);
+            return null;
+        });
     }
 
     saveEventImage(eventId, image, imageVersion) {
         const ref = database.ref(`eventImages/${eventId}`);
         if (image) {
             this.imageCache[`${eventId}:${imageVersion}`] = image;
+            this.storeImage(`${eventId}:${imageVersion}`, image);
             return ref.set(image);
         }
         return ref.remove();
+    }
+
+    // ===== 🖼️ Immagini salvate sul telefono (0.7.1) =====
+    // Se il browser non ha IndexedDB (o è bloccato) si torna a scaricarle da Firebase come prima
+    imageStore(mode, action) {
+        if (!this.imageDbPromise) {
+            this.imageDbPromise = new Promise(resolve => {
+                try {
+                    const request = indexedDB.open('bacheca-immagini', 1);
+                    request.onupgradeneeded = () => request.result.createObjectStore('images');
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => resolve(null);
+                    request.onblocked = () => resolve(null);
+                } catch (e) {
+                    resolve(null);
+                }
+            });
+        }
+        return this.imageDbPromise.then(db => new Promise(resolve => {
+            if (!db) return resolve(null);
+            try {
+                const store = db.transaction('images', mode).objectStore('images');
+                const request = action(store);
+                if (!request) return resolve(null);
+                request.onsuccess = () => resolve(request.result === undefined ? null : request.result);
+                request.onerror = () => resolve(null);
+            } catch (e) {
+                resolve(null);
+            }
+        }));
+    }
+
+    readStoredImage(key) {
+        return this.imageStore('readonly', store => store.get(key));
+    }
+
+    storeImage(key, image) {
+        return this.imageStore('readwrite', store => store.put(image, key));
+    }
+
+    // Toglie dal telefono le immagini di eventi e proposte che non ci sono più (o di versioni vecchie)
+    async pruneStoredImages() {
+        const valid = new Set();
+        [...Object.values(this.events || {}), ...Object.values(this.proposals || {})].forEach(item => {
+            if (item && item.id && item.imageVersion) valid.add(`${item.id}:${item.imageVersion}`);
+        });
+        const keys = (await this.imageStore('readonly', store => (store.getAllKeys ? store.getAllKeys() : null))) || [];
+        for (const key of keys) {
+            if (!valid.has(key)) await this.imageStore('readwrite', store => store.delete(key));
+        }
     }
 
     // Mostra la copertina nel modal di modifica, se l'evento aperto è ancora lo stesso
@@ -3666,6 +3767,7 @@ class BacheaCalendar {
     // Cambia solo il campo date: chat, immagine e partecipanti restano collegati.
     // Un viaggio si sposta tutto: partenza e ritorno di quanti giorni si è trascinato (da qualsiasi suo giorno)
     moveEvent(eventId, targetDateKey, sourceDateKey = null) {
+        this.trackFeature('drag_move');
         const event = this.events[eventId];
         const from = sourceDateKey || (event && event.date);
         if (!event || from === targetDateKey) {
@@ -3951,7 +4053,7 @@ class BacheaCalendar {
         const futureEvents = allEvents.filter(event => event.date >= today || this.getEventEndKey(this.events[event.id]) >= todayKey);
 
         // Filtra per colore visibile
-        const visibleEvents = futureEvents.filter(event => this.isColorVisible(event.color));
+        const visibleEvents = futureEvents.filter(event => this.isEventVisible(this.events[event.id] || event));
 
         eventsList.innerHTML = '';
 
@@ -3972,7 +4074,15 @@ class BacheaCalendar {
         if (visibleEvents.length === 0) {
             const emptyDiv = document.createElement('div');
             emptyDiv.className = 'empty-list';
-            emptyDiv.textContent = 'Nessun evento programmato 📭';
+            emptyDiv.textContent = this.countActiveFilters() ? 'Nessun evento con questi filtri 🔍' : 'Nessun evento programmato 📭';
+            if (this.countActiveFilters()) {
+                const resetBtn = document.createElement('button');
+                resetBtn.type = 'button';
+                resetBtn.className = 'empty-list-reset';
+                resetBtn.textContent = 'Azzera i filtri';
+                resetBtn.addEventListener('click', () => this.resetFilters());
+                emptyDiv.appendChild(resetBtn);
+            }
             eventsList.appendChild(emptyDiv);
             return;
         }
@@ -4057,6 +4167,7 @@ class BacheaCalendar {
 
     // 📖 Modo d'uso: la guida (testi/info)
     openGuide() {
+        this.trackFeature('manual_open');
         document.getElementById('infoHeader').textContent = '📖 Modo d\'uso';
         const body = document.getElementById('infoBody');
         body.textContent = 'Caricamento…';
@@ -4121,6 +4232,7 @@ class BacheaCalendar {
     // ℹ️ Info: cosa c'è di nuovo nell'ultima versione, e le due precedenti da aprire con la freccetta.
     // L'elenco delle versioni è in rilasci/elenco (dalla più nuova), il testo in rilasci/<versione>
     async openInfo() {
+        this.trackFeature('news_open');
         document.getElementById('infoHeader').textContent = '📰 News';
         const body = document.getElementById('infoBody');
         body.textContent = 'Caricamento…';
@@ -4153,6 +4265,7 @@ class BacheaCalendar {
     }
 
     openUserProfile() {
+        this.trackFeature('profile_open');
         // Chiudi il menu dropdown
         const menuDropdown = document.getElementById('menuDropdown');
         if (menuDropdown) menuDropdown.style.display = 'none';
@@ -4187,6 +4300,7 @@ class BacheaCalendar {
             this.eventsListener = (snapshot) => {
                 this.events = snapshot.val() || {};
                 this.rebuildNotesIndex();
+                this.syncChatListeners(); // iscrizioni cambiate: chat da ascoltare o da lasciare
                 this.scheduleNotificationCheck();
 
                 if (firstLoad) {
@@ -4215,15 +4329,8 @@ class BacheaCalendar {
                 resolve();
             });
 
-            // Listener globale per i messaggi di TUTTI gli eventi: scarica tutto all'avvio, poi solo
-            // i messaggi nuovi. I messaggi restano in memoria e i badge si calcolano da qui
-            database.ref('eventChats').on('value', (snapshot) => {
-                const previousChats = this.chatMessagesLoaded ? this.chatMessages : null;
-                this.chatMessages = snapshot.val() || {};
-                this.chatMessagesLoaded = true;
-                this.checkNewChatMessages(previousChats);
-                this.updateAllBadges();
-            });
+            // Chat (0.7.1): non più un listener su TUTTE le chat. Si ascoltano solo le proprie e solo
+            // i messaggi non letti (syncChatListeners, chiamato quando cambiano eventi, proposte o letture)
         });
     }
 
@@ -4236,12 +4343,16 @@ class BacheaCalendar {
                 this.readStatus = snapshot.val() || {};
                 if (firstLoad) {
                     firstLoad = false;
+                    this.readStatusLoaded = true;
+                    this.syncChatListeners(); // ora si sa da dove partire: solo i messaggi dopo l'ultima lettura
                     resolve();
                     return;
                 }
                 this.updateAllBadges();
             }, (error) => {
                 console.error('Errore lettura messaggi letti:', error);
+                this.readStatusLoaded = true;
+                this.syncChatListeners();
                 resolve();
             });
         });
@@ -4415,22 +4526,56 @@ class BacheaCalendar {
         this.writeLocal('notifications', list.slice(0, 50)); // Si tengono le ultime 50
     }
 
+    // ===== 💬 Chat leggere (0.7.1) =====
+    // Prima all'apertura si scaricavano i messaggi di TUTTE le chat. Ora si ascoltano solo le chat che ti riguardano
+    // (eventi a cui partecipi, proposte che hai votato o creato) e di ognuna solo i messaggi dopo la tua ultima
+    // lettura (orderByChild('timestamp').startAt: con ".indexOn": ["timestamp"] nelle regole il filtro lo fa Firebase).
+    // La chat aperta nell'evento o nella proposta scarica i suoi messaggi a parte, come prima.
+    syncChatListeners() {
+        if (!this.readStatusLoaded || !this.userId || typeof database === 'undefined' || !database) return;
+        this.chatListeners = this.chatListeners || {};
+        const wanted = new Set();
+        Object.values(this.events || {}).forEach(event => {
+            if (event && event.id && this.getParticipantIds(event).includes(this.userId)) wanted.add(event.id);
+        });
+        Object.values(this.proposals || {}).forEach(proposal => {
+            if (proposal && proposal.id && (this.hasVotedProposal(proposal) || this.isProposalCreator(proposal))) wanted.add(proposal.id);
+        });
+        // Chat che non ti riguardano più (ti sei tolto, evento cancellato): si smette di ascoltarle
+        Object.keys(this.chatListeners).forEach(chatId => {
+            if (wanted.has(chatId)) return;
+            const listener = this.chatListeners[chatId];
+            listener.query.off('value', listener.callback);
+            delete this.chatListeners[chatId];
+            delete this.chatMessages[chatId];
+        });
+        wanted.forEach(chatId => {
+            if (this.chatListeners[chatId]) return;
+            const query = database.ref(`eventChats/${chatId}/messages`).orderByChild('timestamp').startAt(this.getLastRead(chatId) + 1);
+            let firstLoad = true;
+            const callback = (snapshot) => {
+                const before = (this.chatMessages[chatId] && this.chatMessages[chatId].messages) || {};
+                const messages = snapshot.val() || {};
+                this.chatMessages[chatId] = { messages };
+                if (!firstLoad) this.notifyNewChatMessages(chatId, before, messages);
+                firstLoad = false;
+                this.updateAllBadges();
+            };
+            query.on('value', callback, (error) => console.error('Errore lettura chat:', error));
+            this.chatListeners[chatId] = { query, callback };
+        });
+    }
+
     // Chat: notifica del telefono per i messaggi nuovi delle mie chat (in app bastano i badge)
-    checkNewChatMessages(previousChats) {
-        if (!previousChats || !this.getNotificationPrefs().chat) return;
-        Object.entries(this.chatMessages).forEach(([chatId, chat]) => {
-            const before = (previousChats[chatId] && previousChats[chatId].messages) || {};
-            const event = this.events[chatId];
-            const proposal = this.proposals && this.proposals[chatId];
-            const mine = event
-                ? this.getParticipantIds(event).includes(this.userId)
-                : !!proposal && (this.hasVotedProposal(proposal) || this.isProposalCreator(proposal));
-            if (!mine) return;
-            Object.entries((chat && chat.messages) || {}).forEach(([messageId, message]) => {
-                if (before[messageId] || !message || message.deviceId === this.userId) return;
-                const where = event ? event.title : proposal.title;
-                this.showPhoneNotification(`💬 ${message.name} · ${where}`, message.text, event ? { eventId: chatId } : { proposalId: chatId }, `chat-${chatId}`);
-            });
+    notifyNewChatMessages(chatId, before, messages) {
+        if (!this.getNotificationPrefs().chat) return;
+        const event = this.events[chatId];
+        const proposal = this.proposals && this.proposals[chatId];
+        if (!event && !proposal) return;
+        Object.entries(messages).forEach(([messageId, message]) => {
+            if (before[messageId] || !message || message.deviceId === this.userId) return;
+            const where = event ? event.title : proposal.title;
+            this.showPhoneNotification(`💬 ${message.name} · ${where}`, message.text, event ? { eventId: chatId } : { proposalId: chatId }, `chat-${chatId}`);
         });
     }
 
@@ -4470,6 +4615,7 @@ class BacheaCalendar {
             return false;
         }
         this.setNotificationPref('phone', true);
+        this.trackFeature('phone_notifications');
         return true;
     }
 
@@ -4502,6 +4648,7 @@ class BacheaCalendar {
     }
 
     openNotificationsPanel() {
+        this.trackFeature('notifications_open');
         const menuDropdown = document.getElementById('menuDropdown');
         if (menuDropdown) menuDropdown.style.display = 'none';
         this.renderNotificationsPanel();
@@ -4999,6 +5146,7 @@ class BacheaCalendar {
     }
 
     sendAvatarBubble() {
+        this.trackFeature('avatar_say');
         const input = document.getElementById('avatarBubbleInput');
         const text = input.value.trim();
         if (this.isMyOminoAsleep()) {
@@ -5099,8 +5247,8 @@ class BacheaCalendar {
                 if (r.width > 0 && r.height > 0) rects.push(r);
             }
         });
-        // Su PC il benvenuto e i pulsanti (🔔, ⚙️, Installa, Lista) stanno sopra la zona: niente omini lì sotto
-        ['welcomeMessage', 'notificationsBtn', 'menuBtn', 'installBtn', 'viewToggleBtn'].forEach(id => {
+        // Su PC il benvenuto e i pulsanti (🔔, ⚙️, Installa, interruttore Calendario/Lista) stanno sopra la zona: niente omini lì sotto
+        ['welcomeMessage', 'notificationsBtn', 'menuBtn', 'installBtn', 'viewSwitch'].forEach(id => {
             const el = document.getElementById(id);
             if (!el) return;
             if (id === 'welcomeMessage') {
@@ -5245,6 +5393,55 @@ class BacheaCalendar {
         database.ref(`stats/${this.userId}/${field}`).set(firebase.database.ServerValue.increment(1)).catch(() => {});
     }
 
+    // ===== 🧭 Uso delle funzioni (0.7.1) =====
+    // stats/{uid}/features/{nome} = quante volte la persona ha usato quella funzione (solo il numero: mai cosa scrive).
+    // Per non scrivere a ogni tocco, i conteggi si accumulano in memoria e si mandano tutti insieme ogni 30 secondi
+    // e quando l'app va in background o si chiude. Elenco e nomi in getFeatureCatalog (pagina Amministrazione).
+    trackFeature(name) {
+        if (!/^[a-z_]{1,30}$/.test(name)) return;
+        this.featureBuffer = this.featureBuffer || {};
+        this.featureBuffer[name] = (this.featureBuffer[name] || 0) + 1;
+        if (!this.featureFlushTimer) this.featureFlushTimer = setTimeout(() => this.flushFeatures(), 30000);
+    }
+
+    flushFeatures() {
+        clearTimeout(this.featureFlushTimer);
+        this.featureFlushTimer = null;
+        if (!this.userId || typeof database === 'undefined' || !database) return; // prima dell'accesso: restano in memoria
+        const buffer = this.featureBuffer || {};
+        const updates = {};
+        Object.entries(buffer).forEach(([name, count]) => { updates[`features/${name}`] = firebase.database.ServerValue.increment(count); });
+        this.featureBuffer = {};
+        if (Object.keys(updates).length) database.ref(`stats/${this.userId}`).update(updates).catch(() => {});
+    }
+
+    setupFeatureTracking() {
+        const flush = () => this.flushFeatures();
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+        window.addEventListener('pagehide', flush);
+    }
+
+    // Funzioni registrate, a gruppi, con il nome che si legge nella pagina Amministrazione
+    getFeatureCatalog() {
+        return [
+            ['Vista', [['view_calendar', '📅 Passa al Calendario'], ['view_list', '📋 Passa alla Lista'], ['month_nav', '↔️ Cambia mese'],
+                ['day_open', '📆 Tocca un giorno (telefono)']]],
+            ['Filtri', [['filters_open', '🔍 Apre i Filtri'], ['filter_mine', '🙋 Filtro Partecipo'], ['filter_created', '✏️ Filtro Creati da me'],
+                ['filter_category', '🎨 Nasconde/mostra una categoria'], ['filters_reset', '🧹 Azzera i filtri']]],
+            ['Eventi', [['new_open', '➕ Apre "Nuovo evento"'], ['event_open', '📌 Apre un evento'], ['image_add', '🖼️ Ritaglia un\'immagine'],
+                ['drag_move', '↔️ Trascina un evento o un viaggio'], ['participants_tab', '👥 Apre Partecipanti e chat'], ['leave', '🙅 "Non posso più"']]],
+            ['Viaggi', [['new_trip_choice', '✈️ Sceglie "Viaggio" nel modulo'], ['trip_open', '✈️ Apre un viaggio'], ['itinerary_tab', '🗺️ Apre l\'Itinerario'],
+                ['itinerary_day', '📝 Scrive il programma del giorno'], ['itinerary_stop', '📍 Aggiunge o corregge una tappa'], ['itinerary_pages', '◀ ▶ Sfoglia i giorni']]],
+            ['Da fissare', [['proposal_new', '🗳️ Apre "Evento senza data"'], ['trip_proposal_new', '✈️ Apre "Viaggio senza data"'],
+                ['proposal_open', '🗳️ Apre una proposta'], ['proposal_vote', '👍 Vota una data o un periodo'], ['proposal_date', '➕ Propone una data o un periodo'],
+                ['proposal_fix', '📅 Fissa'], ['proposal_chat', '💬 Apre la chat di una proposta']]],
+            ['Altro', [['notifications_open', '🔔 Apre la campanella'], ['phone_notifications', '📲 Attiva le notifiche del telefono'],
+                ['avatar_say', '🧍 Fa parlare il suo omino'], ['profile_open', '👤 Apre Utente'], ['manual_open', '📖 Apre Modo d\'uso'],
+                ['news_open', '📰 Apre News'], ['guide_registration', '❓ Guida della registrazione'], ['guide_open', 'ℹ️ Apre la guida all\'uso'],
+                ['guide_done', '✅ Arriva in fondo alla guida all\'uso'], ['guide_skip', '⏭ Salta la guida all\'uso']]]
+        ];
+    }
+
     // All'apertura: un'apertura in più, ultimo accesso e giorno di attività (un solo aggiornamento)
     recordAppOpen() {
         if (!this.userId) return;
@@ -5253,6 +5450,16 @@ class BacheaCalendar {
             opens: firebase.database.ServerValue.increment(1),
             lastActiveAt: firebase.database.ServerValue.TIMESTAMP,
             [`days/${today}`]: true
+        }).catch(() => {});
+        // Giorni di uso: l'amministrazione guarda gli ultimi 30, quelli più vecchi di 60 si cancellano (0.7.1)
+        const oldest = this.addDaysToKey(today, -60);
+        database.ref(`stats/${this.userId}/days`).orderByKey().endAt(oldest).once('value').then(snapshot => {
+            const old = Object.keys(snapshot.val() || {});
+            if (old.length) {
+                const updates = {};
+                old.forEach(day => { updates[day] = null; });
+                return database.ref(`stats/${this.userId}/days`).update(updates);
+            }
         }).catch(() => {});
         // Ultimo dispositivo usato: scrittura a parte, così con le regole vecchie (che non lo conoscono)
         // le altre statistiche si salvano lo stesso
@@ -5445,9 +5652,13 @@ class BacheaCalendar {
                             <span style="font-size:0.8rem; color:${online ? '#2e7d32' : '#888'};">${online ? '● collegato' : esc(this.formatAgo(s.lastActiveAt))}</span>
                         </div>
                         <div style="font-size:0.8rem; color:#666;">@${esc(user.username || '?')} · registrato il ${esc(registered)}${isBlocked ? ' · <b style="color:#c62828">BLOCCATO</b>' : ''}${pending ? ' · <b style="color:#e65100">⏳ IN ATTESA</b>' : ''}${(this.adminData.duplicateNames || new Set()).has(uid) ? ' · <b style="color:#c62828">⚠️ NOME DOPPIO</b>' : ''}</div>
-                        <div style="font-size:0.8rem; color:#444; margin:4px 0;">
-                            📅 ${s.eventsCreated || 0} eventi · 🗳️ ${s.proposalsCreated || 0} proposte · 💬 ${s.messagesSent || 0} messaggi · 🙋 ${s.joins || 0} iscrizioni · 📲 ${s.opens || 0} aperture · 🗓️ ${days30} giorni attivi (30 g)
+                        <div class="user-stats">
+                            ${[['📅', s.eventsCreated, 'eventi'], ['✈️', s.tripsCreated, 'viaggi'], ['🗳️', s.proposalsCreated, 'proposte'],
+                               ['🧭', s.tripProposalsCreated, 'viaggi proposti'], ['💬', s.messagesSent, 'messaggi'], ['🙋', s.joins, 'iscrizioni'],
+                               ['📲', s.opens, 'aperture'], ['🗓️', days30, 'giorni in 30 g']]
+                                .map(([icon, n, label]) => `<div><b>${icon} ${n || 0}</b><span>${label}</span></div>`).join('')}
                         </div>
+                        ${this.renderUserFeatures(s)}
                         ${s.device || s.appVersion ? `<div style="font-size:0.8rem; color:#555; margin:0 0 4px;">📱 ${esc(s.device || 'dispositivo sconosciuto')}${s.appVersion ? ` · 🆚 ${esc(s.appVersion)}` : ''}${s.screen ? ` · 🖥️ ${esc(s.screen)}` : ''}${s.lang ? ` · 🌍 ${esc(s.lang)}` : ''}</div>` : ''}
                         ${uid === this.userId ? '' : `
                         <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -5466,7 +5677,11 @@ class BacheaCalendar {
             const list = Object.entries(users).map(([uid, user]) => ({ uid, name: user.name || '?', s: stats[uid] || {} }));
             const activeSince = (ms) => list.filter(u => u.s.lastActiveAt && now - u.s.lastActiveAt < ms).length;
             const sum = (f) => list.reduce((t, u) => t + (u.s[f] || 0), 0);
-            const events = Object.values(this.events || {}).filter(e => e && e.id);
+            const allEvents = Object.values(this.events || {}).filter(e => e && e.id);
+            const events = allEvents; // per partecipanti e categorie: eventi e viaggi insieme
+            const tripCount = allEvents.filter(e => this.isTrip(e)).length;
+            const proposalsAll = Object.values(this.proposals || {}).filter(p => p && p.id);
+            const tripProposalCount = proposalsAll.filter(p => this.isTripProposal(p)).length;
             const bar = (label, value, max, color) => `
                 <div style="margin:4px 0;">
                     <div style="display:flex; justify-content:space-between; font-size:0.85rem;"><span>${esc(label)}</span><b>${value}</b></div>
@@ -5481,10 +5696,9 @@ class BacheaCalendar {
                 .filter(e => e.n > 0).sort((a, b) => b.n - a.n).slice(0, 5);
             const categories = {};
             events.forEach(e => { categories[e.color || 'color-neutral'] = (categories[e.color || 'color-neutral'] || 0) + 1; });
+            // Nomi delle categorie dall'elenco unico (compresa ✈️ Viaggi, che nel modulo dell'evento non c'è)
             const catNames = {};
-            document.querySelectorAll('input[name="editEventColor"]').forEach(input => {
-                catNames[input.dataset.color] = input.closest('.category-option').textContent.trim();
-            });
+            this.getCategories().forEach(cat => { catNames[cat.color] = cat.label; });
             const catSorted = Object.entries(categories).sort((a, b) => b[1] - a[1]);
             const catMax = catSorted.length ? catSorted[0][1] : 0;
             content.innerHTML = `
@@ -5492,18 +5706,22 @@ class BacheaCalendar {
                     <div><b>${list.length}</b><span>utenti</span></div>
                     <div><b>${activeSince(86400000)}</b><span>attivi oggi</span></div>
                     <div><b>${activeSince(7 * 86400000)}</b><span>attivi in 7 giorni</span></div>
-                    <div><b>${events.length}</b><span>eventi in calendario</span></div>
-                    <div><b>${Object.keys(this.proposals || {}).length}</b><span>proposte aperte</span></div>
+                    <div><b>${allEvents.length - tripCount}</b><span>eventi in calendario</span></div>
+                    <div><b>${tripCount}</b><span>viaggi in calendario</span></div>
+                    <div><b>${proposalsAll.length - tripProposalCount}</b><span>eventi da fissare</span></div>
+                    <div><b>${tripProposalCount}</b><span>viaggi da fissare</span></div>
                     <div><b>${sum('messagesSent')}</b><span>messaggi scritti</span></div>
                 </div>
                 ${top('eventsCreated', '📅 Chi crea più eventi')}
+                ${top('tripsCreated', '✈️ Chi crea più viaggi')}
                 ${top('messagesSent', '💬 Chi scrive di più in chat')}
                 ${top('opens', '📲 Chi apre di più l\'app')}
                 <h4>👥 Eventi più partecipati</h4>
                 ${byParticipants.map(e => bar(e.t, e.n, byParticipants[0].n, '#667eea')).join('') || '<p style="color:#888">Nessuna iscrizione</p>'}
                 <h4>🎨 Categorie più usate</h4>
                 ${catSorted.map(([c, n]) => bar(catNames[c] || c, n, catMax, '#ffb74d')).join('') || '<p style="color:#888">Nessun evento</p>'}
-                <p style="font-size:0.75rem; color:#888;">I contatori partono dalla versione 0.5.0: le azioni precedenti non sono contate.</p>`;
+                ${this.renderFeatureUsage(list)}
+                <p style="font-size:0.75rem; color:#888;">I contatori partono dalla versione 0.5.0: le azioni precedenti non sono contate. Viaggi e viaggi proposti sono contati a parte dalla 0.7.1 (prima i viaggi finivano tra gli eventi e i viaggi proposti tra le proposte). L'uso delle funzioni parte dalla 0.7.1.</p>`;
             return;
         }
 
@@ -5582,6 +5800,62 @@ class BacheaCalendar {
         document.getElementById('adminTitleReset').addEventListener('click', () => {
             database.ref('settings/title').remove().then(done('Titolo del file ripristinato')).catch(fail('Titolo'));
         });
+    }
+
+    // 🧭 Statistiche: per ogni funzione quante persone l'hanno usata almeno una volta e quante volte in tutto.
+    // Le meno usate vengono fuori subito (barra corta, rosso se nessuno): forse non si vedono o non servono
+    renderFeatureUsage(list) {
+        const esc = (t) => this.escapeHtml(t);
+        const people = list.length;
+        const groups = this.getFeatureCatalog().map(([group, features]) => {
+            const rows = features.map(([key, label]) => {
+                const users = list.filter(u => u.s.features && u.s.features[key] > 0);
+                const total = users.reduce((t, u) => t + u.s.features[key], 0);
+                const never = list.filter(u => !(u.s.features && u.s.features[key] > 0)).map(u => u.name);
+                const pct = people ? Math.round(users.length / people * 100) : 0;
+                const color = users.length === 0 ? '#e53935' : (pct < 50 ? '#ffb74d' : '#66bb6a');
+                return `
+                    <div style="margin:6px 0;">
+                        <div style="display:flex; justify-content:space-between; gap:8px; font-size:0.85rem;">
+                            <span>${esc(label)}</span>
+                            <b style="white-space:nowrap; color:${users.length ? '#333' : '#e53935'};">👤 ${users.length}/${people} · ${total} ${total === 1 ? 'volta' : 'volte'}</b>
+                        </div>
+                        <div style="height:8px; background:#eee; border-radius:4px;"><div style="height:8px; width:${Math.max(pct, users.length ? 3 : 0)}%; background:${color}; border-radius:4px;"></div></div>
+                        ${users.length && never.length && never.length <= 6 ? `<div style="font-size:0.72rem; color:#999;">mai usata da: ${never.map(esc).join(', ')}</div>` : ''}
+                    </div>`;
+            }).join('');
+            return `<h5 style="margin:12px 0 4px; color:#4a3aa8;">${esc(group)}</h5>${rows}`;
+        }).join('');
+        return `<h4>🧭 Uso delle funzioni</h4>
+            <p style="font-size:0.78rem; color:#666; margin:0 0 4px;">👤 quante persone l'hanno usata almeno una volta · quante volte in tutto. 🟥 nessuno, 🟧 meno della metà, 🟩 la metà o più: le funzioni rosse o arancioni forse non si trovano o non servono.</p>
+            ${groups}`;
+    }
+
+    // 🧭 Utenti: quante funzioni ha usato la persona, divise per gruppo (si apre con un tocco).
+    // Bollino verde = usata (con quante volte), grigio tratteggiato = mai usata
+    renderUserFeatures(s) {
+        const esc = (t) => this.escapeHtml(t);
+        const counts = s.features || {};
+        const catalog = this.getFeatureCatalog();
+        const all = catalog.flatMap(([, features]) => features);
+        const usedTotal = all.filter(([key]) => counts[key] > 0).length;
+        const pct = all.length ? Math.round(usedTotal / all.length * 100) : 0;
+        const groups = catalog.map(([group, features]) => {
+            const used = features.filter(([key]) => counts[key] > 0).length;
+            const chips = features.map(([key, label]) => {
+                const n = counts[key] || 0;
+                return `<span class="feat-chip ${n ? 'on' : 'off'}">${esc(label)}${n ? `<b>${n}</b>` : ''}</span>`;
+            }).join('');
+            return `<div class="feat-group">
+                    <div class="feat-group-title">${esc(group)} <span>${used}/${features.length}</span></div>
+                    <div class="feat-chips">${chips}</div>
+                </div>`;
+        }).join('');
+        return `<details class="feat-details">
+                <summary>🧭 Ha usato <b>${usedTotal}</b> funzioni su ${all.length}<span class="feat-bar"><i style="width:${pct}%"></i></span></summary>
+                <div class="feat-legend"><span class="feat-chip on">usata<b>n</b></span> quante volte · <span class="feat-chip off">mai usata</span></div>
+                ${groups}
+            </details>`;
     }
 
     async adminUserAction(action, uid) {
@@ -5665,8 +5939,11 @@ class BacheaCalendar {
         select.value = event.creatorId || '';
     }
 
+    // Partecipanti, con chi ha creato l'evento sempre per primo (se partecipa)
     getParticipantIds(event) {
-        return Object.keys((event && event.participants) || {});
+        const ids = Object.keys((event && event.participants) || {});
+        const creator = event && event.creatorId;
+        return creator && ids.includes(creator) ? [creator, ...ids.filter(id => id !== creator)] : ids;
     }
 
     // Modifica, spostamento ed eliminazione: solo chi ha creato l'evento (come nelle regole Firebase).
@@ -5767,7 +6044,7 @@ class BacheaCalendar {
         this.renderNotificationBell();
     }
 
-    // Messaggi non letti: tutto in memoria (messaggi dal listener globale, letture dal proprio nodo)
+    // Messaggi non letti: tutto in memoria (messaggi dalle chat ascoltate, letture dal proprio nodo)
     countUnreadMessages(chatId) {
         const messages = (this.chatMessages[chatId] && this.chatMessages[chatId].messages) || {};
         const lastRead = this.getLastRead(chatId);
@@ -5882,6 +6159,156 @@ class BacheaCalendar {
         return this.visibleColors[color] !== false;
     }
 
+    // ===== 🔍 Barra filtri (0.7.1) =====
+    // Categorie (visibleColors, come prima) + filtri rapidi salvati sul dispositivo: {mine: partecipo, created: creati da me}
+    getCategories() {
+        return [
+            { color: 'color-neutral', label: '⚪ Senza categoria', bg: '#764ba2', fg: 'white' },
+            { color: 'color-yellow', label: '🍽️ Cena', bg: '#ffd54f', fg: '#333' },
+            { color: 'color-pink', label: '👥 Discoteca', bg: '#ff6b9d', fg: 'white' },
+            { color: 'color-green', label: '⛹️ Sport', bg: '#81c784', fg: 'white' },
+            { color: 'color-blue', label: '🎮 Cinema', bg: '#64b5f6', fg: 'white' },
+            { color: 'color-purple', label: '🎵 Concerti', bg: '#26a69a', fg: 'white' },
+            { color: 'color-teal', label: '🎭 Teatro', bg: '#b71c1c', fg: 'white' },
+            { color: 'color-orange', label: '🏞️ Escursioni', bg: '#ffb74d', fg: 'white' },
+            { color: 'color-trip', label: '✈️ Viaggi', bg: '#3949ab', fg: 'white' }
+        ];
+    }
+
+    loadFilters() {
+        try {
+            const saved = JSON.parse(localStorage.getItem('eventFilters') || '{}');
+            return { mine: saved.mine === true, created: saved.created === true };
+        } catch (e) {
+            return { mine: false, created: false };
+        }
+    }
+
+    saveFilters() {
+        try { localStorage.setItem('eventFilters', JSON.stringify(this.filters)); } catch (e) { /* storage non disponibile */ }
+    }
+
+    hiddenCategoriesCount() {
+        return this.getCategories().filter(cat => !this.isColorVisible(cat.color)).length;
+    }
+
+    countActiveFilters() {
+        const f = this.filters || {};
+        return [f.mine, f.created, this.hiddenCategoriesCount() > 0].filter(Boolean).length;
+    }
+
+    // Evento o viaggio visibile con categorie e filtri della barra
+    isEventVisible(event) {
+        if (!event || !this.isColorVisible(event.color)) return false;
+        const f = this.filters || {};
+        if (f.mine && !this.getParticipantIds(event).includes(this.userId)) return false;
+        if (f.created && event.creatorId !== this.userId) return false;
+        return true;
+    }
+
+    // Proposte nel riquadro Da fissare: categoria, creati da me; "Partecipo" = hai votato
+    isProposalVisible(proposal) {
+        if (!proposal || !this.isColorVisible(proposal.color)) return false;
+        const f = this.filters || {};
+        if (f.mine && !this.hasVotedProposal(proposal)) return false;
+        if (f.created && proposal.creatorId !== this.userId) return false;
+        return true;
+    }
+
+    // Dopo ogni modifica: salva, ridisegna calendario o lista (con Da fissare) e la barra
+    applyFilters() {
+        this.saveFilters();
+        this.saveColorFilters();
+        this.renderFilterBar();
+        this.render();
+    }
+
+    resetFilters() {
+        this.filters = { mine: false, created: false };
+        this.getCategories().forEach(cat => { this.visibleColors[cat.color] = true; });
+        this.applyFilters();
+    }
+
+    toggleFilterPanel(open) {
+        const panel = document.getElementById('filterPanel');
+        const btn = document.getElementById('filterToggleBtn');
+        const show = open === undefined ? panel.style.display === 'none' : open;
+        panel.style.display = show ? 'block' : 'none';
+        btn.setAttribute('aria-expanded', show ? 'true' : 'false');
+    }
+
+    // Bollini dei filtri attivi (con ✕), numero sul pulsante, stato del pannello
+    renderFilterBar() {
+        const chips = document.getElementById('filterChips');
+        if (!chips) return;
+        const f = this.filters;
+        const items = [];
+        if (f.mine) items.push({ key: 'mine', label: '🙋 Partecipo' });
+        if (f.created) items.push({ key: 'created', label: '✏️ Creati da me' });
+        const hidden = this.hiddenCategoriesCount();
+        if (hidden) items.push({ key: 'categories', label: `🎨 ${hidden} ${hidden === 1 ? 'categoria nascosta' : 'categorie nascoste'}` });
+        chips.innerHTML = '';
+        items.forEach(item => {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'filter-chip';
+            chip.dataset.clear = item.key;
+            chip.title = 'Togli questo filtro';
+            chip.textContent = `${item.label} ✕`;
+            chips.appendChild(chip);
+        });
+        document.getElementById('filterCount').textContent = items.length ? String(items.length) : '';
+        document.getElementById('filterResetBtn').style.display = items.length ? '' : 'none';
+
+        // Pannello
+        document.querySelectorAll('#filterPanel .filter-opt[data-filter]').forEach(btn => btn.classList.toggle('active', !!f[btn.dataset.filter]));
+        const cats = document.getElementById('filterCategories');
+        cats.innerHTML = '';
+        this.getCategories().forEach(cat => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `filter-cat${this.isColorVisible(cat.color) ? '' : ' off'}`;
+            btn.dataset.color = cat.color;
+            btn.style.background = cat.bg;
+            btn.style.color = cat.fg;
+            btn.textContent = cat.label;
+            cats.appendChild(btn);
+        });
+    }
+
+    setupFilterBar() {
+        if (!document.getElementById('filterBar')) return;
+        document.getElementById('filterToggleBtn').addEventListener('click', () => {
+            if (document.getElementById('filterPanel').style.display === 'none') this.trackFeature('filters_open');
+            this.toggleFilterPanel();
+        });
+        document.getElementById('filterPanelClose').addEventListener('click', () => this.toggleFilterPanel(false));
+        document.getElementById('filterResetBtn').addEventListener('click', () => { this.trackFeature('filters_reset'); this.resetFilters(); });
+        document.getElementById('filterPanelReset').addEventListener('click', () => { this.trackFeature('filters_reset'); this.resetFilters(); });
+        // ✕ su un bollino: toglie solo quel filtro
+        document.getElementById('filterChips').addEventListener('click', (e) => {
+            const chip = e.target.closest('.filter-chip');
+            if (!chip) return;
+            const key = chip.dataset.clear;
+            if (key === 'categories') this.getCategories().forEach(cat => { this.visibleColors[cat.color] = true; });
+            else this.filters[key] = false;
+            this.applyFilters();
+        });
+        document.getElementById('filterPanel').addEventListener('click', (e) => {
+            const opt = e.target.closest('.filter-opt[data-filter]');
+            const cat = e.target.closest('.filter-cat');
+            if (opt) {
+                this.filters[opt.dataset.filter] = !this.filters[opt.dataset.filter];
+                if (this.filters[opt.dataset.filter]) this.trackFeature(`filter_${opt.dataset.filter}`);
+            } else if (cat) {
+                this.trackFeature('filter_category');
+                this.visibleColors[cat.dataset.color] = !this.isColorVisible(cat.dataset.color);
+            } else return;
+            this.applyFilters();
+        });
+        this.renderFilterBar();
+    }
+
     // Edit Modal
     updateEditModalContent() {
         // Aggiorna il modal con i dati arrivati da Firebase. Titolo, ora, luogo, note e data
@@ -5917,6 +6344,7 @@ class BacheaCalendar {
     openEditModal(eventId) {
         const note = this.events[eventId];
         if (!note) return;
+        this.trackFeature(this.isTrip(note) ? 'trip_open' : 'event_open');
 
         // Chiudi il modal di aggiunta se aperto
         document.getElementById('modal').classList.remove('active');
@@ -6387,7 +6815,10 @@ class BacheaCalendar {
 
         // Schede Date / Chat
         document.querySelectorAll('.proposal-tab').forEach(tab => {
-            tab.addEventListener('click', () => this.showProposalPane(tab.dataset.pane));
+            tab.addEventListener('click', () => {
+                if (tab.dataset.pane === 'proposalChatPane') this.trackFeature('proposal_chat');
+                this.showProposalPane(tab.dataset.pane);
+            });
         });
 
         // Chat della proposta
@@ -6409,6 +6840,11 @@ class BacheaCalendar {
         database.ref('proposals').on('value', (snapshot) => {
             this.proposals = snapshot.val() || {};
             this.proposalsLoaded = true;
+            this.syncChatListeners(); // voti e proposte cambiati: chat da ascoltare o da lasciare
+            if (!this.storedImagesPruned) { // una volta per apertura: via le immagini salvate che non servono più
+                this.storedImagesPruned = true;
+                setTimeout(() => this.pruneStoredImages(), 5000);
+            }
             this.renderProposals();
             this.scheduleNotificationCheck();
 
@@ -6517,7 +6953,7 @@ class BacheaCalendar {
 
     renderProposals() {
         const proposals = Object.values(this.proposals || {})
-            .filter(p => p && p.id && this.isColorVisible(p.color))
+            .filter(p => p && p.id && this.isProposalVisible(p))
             .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
         ['proposalsBanner', 'proposalsSection'].forEach(containerId => {
@@ -6731,6 +7167,7 @@ class BacheaCalendar {
     }
 
     openProposalCreate() {
+        this.trackFeature('proposal_new');
         this.openProposalId = null;
         this.editingProposalId = null;
         this.proposalFormType = 'event';
@@ -6928,6 +7365,7 @@ class BacheaCalendar {
     }
 
     openProposalView(proposalId) {
+        this.trackFeature('proposal_open');
         if (!this.proposals[proposalId]) return;
         this.openProposalId = proposalId;
         document.getElementById('proposalImageTools').style.display = 'none';
@@ -7057,6 +7495,7 @@ class BacheaCalendar {
     }
 
     toggleProposalVote(optionKey, alreadyVoted) {
+        if (!alreadyVoted) this.trackFeature('proposal_vote');
         const proposalId = this.openProposalId;
         if (!proposalId || !this.isFutureDateKey(this.parseProposalOptionKey(optionKey).date)) return;
 
@@ -7070,6 +7509,7 @@ class BacheaCalendar {
     }
 
     addProposalDate() {
+        this.trackFeature('proposal_date');
         const proposalId = this.openProposalId;
         const proposal = this.proposals[proposalId];
         if (!proposal) return;
@@ -7105,6 +7545,7 @@ class BacheaCalendar {
     }
 
     async fixProposalDate(optionKey) {
+        this.trackFeature('proposal_fix');
         const proposalId = this.openProposalId;
         const proposal = this.proposals[proposalId];
         if (!proposal || !this.canManageProposal(proposal)) return;
@@ -7231,6 +7672,7 @@ class BacheaCalendar {
     }
 
     openTripProposalCreate() {
+        this.trackFeature('trip_proposal_new');
         this.openProposalId = null;
         this.editingProposalId = null;
         ['proposalTripTitle', 'proposalTripOrigin', 'proposalTripDestination', 'proposalTripDays', 'proposalTripCost', 'proposalTripMax',
@@ -7319,7 +7761,7 @@ class BacheaCalendar {
         }
         database.ref(`proposals/${id}`).set(proposal)
             .then(() => {
-                this.recordStat('proposalsCreated');
+                this.recordStat('tripProposalsCreated');
                 this.openProposalView(id);
                 this.showSuccessPopup('Proposta creata! Ora tutti possono votare i periodi.');
             })

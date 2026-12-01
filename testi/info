@@ -21,8 +21,11 @@
       - usa "Mese successivo →" e "← Mese precedente" per spostarti
       - "Oggi" ti riporta al mese corrente
    • Lista: tutti gli eventi in ordine di data, più comoda sul telefono
-   • Per passare dall'una all'altra usa il pulsante 📋 Lista / 📅 Calendario
-     oppure ⚙️ → 🎨 Visualizzazione
+   • Per passare dall'una all'altra tocca l'interruttore
+     "📅 Calendario ⚪ 📋 Lista" sotto 🔔 e ⚙️:
+     la levetta va verso la vista che stai usando
+   • Sopra calendario e lista c'è "🔍 Filtri" per scegliere cosa vedere
+     (vedi 9️⃣ FILTRI E CATEGORIE)
 
    ‼️ GIORNI PASSATI E OGGI
       • I giorni passati sono grigi: i loro eventi si vedono ma non si aprono
@@ -61,6 +64,8 @@
 
 5️⃣ PARTECIPARE E CHAT
    • Apri l'evento e vai sulla scheda 👥 Partecipanti
+   • Chi crea un evento o un viaggio è già partecipante,
+     il primo della lista
    • "Voglio partecipare": entri nell'elenco dei partecipanti
    • "Non posso più": ti togli dall'elenco
    • Sotto c'è la chat dell'evento: ci scrivono solo i partecipanti
@@ -153,10 +158,17 @@
      (al massimo 10 caratteri): chi è collegato vede
      la nuvoletta sopra di lui per 8 secondi
 
-9️⃣ VISUALIZZAZIONE E CATEGORIE
-   • ⚙️ → 🎨 Visualizzazione:
-      - scegli 📅 Calendario o 📋 Lista
-      - scegli quali categorie vedere: le altre spariscono
+9️⃣ FILTRI E CATEGORIE
+   • Sopra il calendario e la lista c'è la barra dei filtri:
+     tocca "🔍 Filtri" per aprirla
+      - 🙋 Partecipo: solo gli eventi a cui partecipi
+        (e le proposte che hai votato)
+      - ✏️ Creati da me: solo gli eventi e le proposte che hai creato
+      - Categorie: tocca una categoria per nasconderla o mostrarla
+   • I filtri accesi restano come bollini nella barra:
+     ✕ ne toglie uno, "Azzera" li toglie tutti
+   • Il numero accanto a "🔍 Filtri" dice quanti filtri sono accesi:
+     se non ce ne sono leggi "Stai vedendo tutto"
    • Categorie e colori:
       ⚪ Senza categoria (Viola)
       ✈️ Viaggi (Blu scuro)
@@ -171,10 +183,12 @@
      con un avviso importante per tutto il gruppo
 
 🔟 GUIDA E NOVITÀ
-   • ⚙️ → ℹ️ Info: una guida a schede che mostra come funziona
-     la Bacheca (la vedi appena registrato, e anche prima
-     con "❓ Guida" accanto a Crea account):
-     ◀ Indietro e Avanti ▶ (o scorri col dito),
+   • La guida a schede è in due parti:
+      - Registrazione: con "❓ Guida" accanto a Crea account,
+        per sapere come ci si registra prima di farlo
+      - Uso della Bacheca: la vedi appena registrato
+        e quando vuoi da ⚙️ → ℹ️ Info
+   • ◀ Indietro e Avanti ▶ (o scorri col dito),
      "Salta ⏭" per chiuderla quando vuoi
    • ⚙️ → 📰 News: cosa c'è di nuovo nell'ultima versione
      e nelle due precedenti (tocca la freccetta per aprirle)
@@ -187,10 +201,14 @@
    • Gli aggiornamenti arrivano da soli, non serve reinstallare
 
 🔒 PRIVACY
-   • Per migliorare la Bacheca l'app conta quanti eventi, proposte,
+   • Per migliorare la Bacheca l'app conta quanti eventi, viaggi, proposte,
      messaggi e iscrizioni fai, quante volte la apri e l'ultimo accesso
+   • Conta anche quante volte usi le varie funzioni (per esempio
+     i filtri, l'itinerario, la guida): serve a capire cosa è comodo
+     e cosa invece non si trova o non serve
    • Per aiutare a risolvere i problemi salva anche l'ultimo dispositivo
      usato (browser, sistema, telefono o PC), lo schermo, la lingua
      e la versione dell'app; se qualcosa non funziona annota l'errore
      (solo il tipo di errore, mai messaggi, eventi o password)
-   • Non registra quanto tempo la usi né cosa guardi
+   • Conta solo i numeri: non registra cosa scrivi, quali eventi
+     apri né quanto tempo la usi

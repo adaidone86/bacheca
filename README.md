@@ -4,14 +4,19 @@ Una bacheca interattiva basata su calendario dove le persone propongono eventi c
 
 ## ✨ Caratteristiche
 
-- 📱 **PWA responsive** — installabile su mobile e desktop, layout dedicati sotto/sopra i 768px
-- 🗓️ **Due viste** — calendario mensile oppure lista degli eventi futuri (default: lista su mobile, calendario su desktop)
-- 🎨 **7 categorie colorate** con filtri di visualizzazione
-- 👥 **Partecipanti** — pulsante "Voglio partecipare" / "Non posso più"
-- 💬 **Chat per evento** — riservata ai partecipanti, con badge dei messaggi non letti
-- 🖼️ **Immagine di copertina** — da file o URL, ritagliata in 3:1 (Cropper.js)
-- 🔗 **Multi-dispositivo** — lo stesso utente su più dispositivi tramite un codice di sincronizzazione di 5 caratteri
-- ↔️ **Drag & drop** dei post-it tra i giorni (desktop)
+- 📱 **PWA responsive** — installabile su telefono e PC, layout dedicati sotto/sopra i 768px
+- 🔐 **Accesso con username e password** (Firebase Auth); i nuovi iscritti entrano solo dopo l'approvazione dell'amministratore; ogni nome è unico
+- 🔀 **Calendario o Lista** — interruttore "📅 Calendario ⚪ 📋 Lista" sotto 🔔 e ⚙️
+- 🔍 **Barra filtri** sopra calendario e lista — 🙋 Partecipo, ✏️ Creati da me e le categorie, con i filtri accesi come bollini (✕ / Azzera)
+- 🎨 **9 categorie colorate**, compresa ✈️ Viaggi
+- ✈️ **Viaggi** su più giorni — partenza da / destinazione, date, budget a persona, numero massimo di partecipanti, esigenze specifiche; nel calendario una striscia unica col nome; **itinerario** giorno per giorno (programma, spostamento, notte e tappe con costo, totale sul budget), 2 giorni alla volta
+- 🗳️ **Da fissare** — eventi senza data (si propongono e votano le date) e viaggi senza data (si propongono e votano i periodi)
+- 👥 **Partecipanti** — chi crea un evento o un viaggio è già partecipante; "Voglio partecipare" / "Non posso più"
+- 💬 **Chat** per ogni evento e proposta, con i messaggi non letti
+- 🔔 **Notifiche** in app (campanella) e, se attivate, del telefono
+- 🧍 **Omini** di chi è collegato, con nuvolette
+- 🖼️ **Immagine di copertina** degli eventi — da file o URL, ritagliata (Cropper.js); i viaggi hanno una copertina fissa
+- ↔️ **Trascinamento** di eventi e viaggi tra i giorni (PC)
 - ⚡ **Nessuna build** — HTML, CSS e JavaScript vanilla
 
 ## 📁 Struttura progetto
@@ -66,29 +71,32 @@ $env:BACHECA_ADMIN_USER='...'; $env:BACHECA_ADMIN_PASS='...'
 | Prova | Cosa controlla | Come si lancia (dalla cartella `bacheca`) |
 |---|---|---|
 | `tests/rules_test.py` | Le regole di Firebase: ogni scrittura e lettura deve essere permessa o bloccata come previsto | `python tests/rules_test.py config.js` |
-| `tests/ui_test.html` | L'interfaccia a misura di telefono: modulo dell'evento invariato, viaggio, striscia nel calendario, finestra del giorno, lista, itinerario (programma, tappe, costi, budget), viaggio senza data, proposta di evento invariata | con `config.js` su `'TEST'`, servire la cartella superiore (`python -m http.server 8000`) e aprire `http://localhost:8000/bacheca/tests/ui_test.html`; inserire username e password di un utente di prova approvato e premere ▶ Avvia |
+| `tests/ui_test.html` | L'interfaccia a misura di telefono: chi crea è partecipante, modulo dell'evento, interruttore Calendario/Lista, barra filtri, viaggio, striscia nel calendario, finestra del giorno, lista, itinerario (programma, tappe, costi, budget), viaggio senza data, proposta di evento invariata | con `config.js` su `'TEST'`, servire la cartella superiore (`python -m http.server 8000`) e aprire `http://localhost:8000/bacheca/tests/ui_test.html`; inserire username e password di un utente di prova approvato e premere ▶ Avvia |
 | `tests/demo_data.py` | Non è una prova: crea utenti (Anna, Marco, Giulia) ed esempi di eventi, viaggi e proposte per guardare l'app a mano | `python tests/demo_data.py config.js create` · `online` · `say` · `offline` · `delete` |
 
 `tests/demo_users.json` (username e password degli utenti di prova) non va nel repository.
 
 ## 📝 Come funziona
 
-1. Al primo accesso ti viene chiesto il nome, oppure il codice di sincronizzazione se sei già registrato su un altro dispositivo
-2. **Clicca su un giorno** (da domani in poi) o su "➕ Aggiungi evento" nella lista
-3. Compila nome, ora, luogo e note; nella scheda **Dettagli** scegli categoria, link e immagine
-4. Clicca su un evento per aprirlo: puoi modificarlo, eliminarlo, partecipare e usare la chat
+1. **Registrati** con username, nome e password, poi aspetta l'approvazione dell'amministratore (la pagina di attesa si apre da sola)
+2. Passa da **📅 Calendario** a **📋 Lista** con l'interruttore sotto 🔔 e ⚙️
+3. **Tocca un giorno** (da domani in poi) o "➕ Aggiungi evento" nella lista, poi scegli **📌 Evento** o **✈️ Viaggio**
+4. Tocca un evento o un viaggio per aprirlo: dettagli, 👥 Partecipanti e chat, 🗺️ Itinerario (solo viaggi)
+5. Con **🔍 Filtri** scegli cosa vedere: 🙋 Partecipo, ✏️ Creati da me, categorie
 
 ### Regole sulle date
 - **Giorni passati**: sola lettura
-- **Oggi**: non si aggiungono eventi, ma quelli esistenti si possono modificare o eliminare
+- **Oggi**: non si aggiungono eventi, ma quelli esistenti si aprono
 - **Da domani**: tutto consentito
+- Gli eventi dei mesi passati si cancellano da soli (i viaggi dal giorno del ritorno)
 
 ### Menu ⚙️
-- 👤 Inserisci / cambia il tuo nome
-- 📋 Cambia modalità (lista ↔ calendario)
-- 🎨 Visualizzazione (filtri per categoria)
-- ℹ️ Info
-- 👤 Utente — nome, codice di sincronizzazione (copiabile), device ID, reset
+- 👤 Utente — nome, password, esci
+- 🧍 Omino — la nuvoletta del tuo omino
+- 📖 Modo d'uso — la guida scritta (`testi/info`)
+- ℹ️ Info — la guida a schede (`immagini/guida/`)
+- 📰 News — le novità delle ultime versioni (`rilasci/`)
+- 🛠️ Amministrazione — solo per l'amministratore
 
 ## 🎨 Categorie di Eventi per Colore
 
@@ -102,32 +110,38 @@ $env:BACHECA_ADMIN_USER='...'; $env:BACHECA_ADMIN_PASS='...'
 | 🩵 Verde acqua | 🎵 Concerti | Concerti, festival musicali |
 | 🟥 Rosso | 🎭 Teatro | Spettacoli, cabaret |
 | 🟧 Arancione | 🏞️ Escursioni | Gite, weekend |
+| 🔵 Blu scuro | ✈️ Viaggi | Weekend fuori, vacanze (si crea con ✈️ Viaggio) |
 
 ## 💾 Dati
 
 ### Firebase (condiviso)
+Le regole sono in [firebase/database.rules.json](firebase/database.rules.json): vanno pubblicate a mano sul database (TEST e PROD) ogni volta che cambiano.
 ```
-events/{YYYY-MM-DD}: [ {id, title, time, location, notes, color, link, imageVersion, participants: [deviceId], creatorId} ]
-eventImages/{eventId}: "data:image/jpeg;base64,..."   (copertina, max 1200×400)
-devices/{deviceId}: {id, name, syncCode, browser, deviceType, createdAt, lastSeen}
-syncCodes/{CODICE}: {name, deviceIds: [...], createdAt}
-eventChats/{eventId}/messages/{id}: {deviceId, name, text, timestamp}
-chatReadStatus/{eventId}/{syncCode}: {lastReadTimestamp}
-proposals/{id}: {id, title, time, location, notes, color, creatorId, creatorSyncCode, creatorName, createdAt,
-                 dateOptions/{YYYY-MM-DD}: {addedBy, createdAt},
-                 votes/{YYYY-MM-DD}/{syncCode}: {name, deviceId}}
+users/{uid}: {username, name, createdAt}            names/{nome}: uid (nomi unici)
+approved/{uid}: true    roles/{uid}: "admin"    blocked/{uid}: true
+events/{id}: {id, date, title, time, location, notes, fee, color, link, imageVersion, creatorId, createdAt,
+              participants/{uid}: true,
+              viaggi: type: "trip", endDate, origin, destination, cost, maxParticipants}
+eventImages/{id}: "data:image/jpeg;base64,..."       (copertina degli eventi)
+eventChats/{id}/messages/{msg}: {deviceId, name, text, timestamp}   (eventi e proposte)
+chatReadStatus/{uid}/{id}: {lastReadTimestamp}
+proposals/{id}: {id, title, …, creatorId, creatorName, createdAt,
+                 dateOptions/{data | data_ora | partenza~ritorno}: {addedBy, addedById, createdAt},
+                 votes/{stessa chiave}/{uid}: {name, deviceId},
+                 viaggi senza data: type: "trip", origin, destination, days, cost, maxParticipants}
+itineraries/{eventId}/{tappa}: {day, time, place, note, cost, by, at}
+itineraryDays/{eventId}/{giorno}: {plan, travel, sleep, by, at}
+presence/{uid}/{connessione}: {active, at}     bubbles/{uid}: {text, at}
+settings: {announcement, title}     stats/{uid}: {…}     errors/{uid}/{id}: {msg, where, at, …}
 ```
 
-### Eventi da fissare
-Un evento può essere creato **senza data** ("➕ Evento senza data", nel riquadro 🗳️ *Da fissare* sopra il calendario e in cima alla lista). Tutti possono proporre date e votarle; chi ha votato può premere **📅 Fissa questa data**: l'evento viene aggiunto a quel giorno con lo stesso id e chi ha votato quella data diventa partecipante. Voti e date sono scritture puntuali, quindi utenti diversi non si sovrascrivono. Ogni proposta ha una **chat aperta a tutti**, salvata in `eventChats/{id}` come quella degli eventi: quando la data viene fissata, la chat continua nell'evento.
+### Eventi e viaggi da fissare
+Un evento può essere creato **senza data** ("➕ Evento senza data") e un viaggio **senza periodo** ("✈️ Viaggio senza data"), nel riquadro 🗳️ *Da fissare*. Tutti propongono date (o periodi partenza~ritorno) e le votano; chi ha creato la proposta preme **📅 Fissa questa data** / **Fissa questo periodo**: l'evento o il viaggio va nel calendario con lo stesso id e chi ha votato diventa partecipante. Ogni proposta ha una **chat aperta a tutti** in `eventChats/{id}`, che continua nell'evento.
 
-Gli eventi vengono letti e scritti **solo su Firebase**; il listener in tempo reale aggiorna tutti i client aperti.
-
-Le immagini stanno in `eventImages`, separate dagli eventi, così la sincronizzazione di `events` resta leggera. Nell'evento c'è solo `imageVersion` (timestamp), che cambia a ogni nuova immagine e invalida la cache locale. Gli eventi nel vecchio formato (campo `image` in base64) vengono migrati in automatico al primo caricamento.
+Gli eventi vengono letti e scritti **solo su Firebase**; i listener in tempo reale aggiornano tutti i client aperti. Le immagini stanno in `eventImages`, separate dagli eventi; nell'evento c'è solo `imageVersion`, che cambia a ogni nuova immagine.
 
 ### Browser (locale)
-- `localStorage`: `deviceId`, `preferredView`, `colorFilters`, `APP_VERSION`
-- `IndexedDB` (`BacheaDB`): copia di riserva del `deviceId`
+- `localStorage`: `preferredView` (calendario o lista), `colorFilters` (categorie visibili), `eventFilters` (Partecipo, Creati da me), `APP_VERSION`, notifiche e impostazioni delle notifiche (per utente)
 
 ## 🔧 Configurazione
 
@@ -136,11 +150,12 @@ In [config.js](config.js) imposta `ENV`:
 
 | Valore | Database |
 |--------|----------|
-| `'TEST'` | `bacheca-test` — per lo sviluppo |
+| `'TEST'` | `bacheca-test` — per lo sviluppo e le prove |
 | `'PROD'` | `bacheca-c0441` — produzione |
-| `'NONE'` | nessun database (non ancora supportato dal codice) |
 
-⚠️ Sul branch di sviluppo lascia `TEST`; passa a `PROD` solo quando porti le modifiche su `main`.
+Con un valore diverso l'app mostra un errore e non parte.
+
+⚠️ In locale lascia `TEST`; nel commit che va su `main` metti `PROD`.
 
 ### Versione
 Aggiorna `versione` (formato `x.x.x`) a ogni rilascio: al cambio di versione o di ambiente l'app svuota le cache e si ricarica. Un formato non valido nasconde il sito.
@@ -151,7 +166,7 @@ Aggiorna `versione` (formato `x.x.x`) a ogni rilascio: al cambio di versione o d
 3. **Impostazioni progetto → App → Web** → copia il `firebaseConfig`
 4. Incollalo nella sezione corrispondente di `config.js`
 
-Le API key di Firebase sono pubbliche per natura: i dati vanno protetti con le **regole di sicurezza** del database. Al momento le regole sono aperte (chiunque può leggere e scrivere).
+Le API key di Firebase sono pubbliche per natura: i dati sono protetti dalle **regole di sicurezza** in [firebase/database.rules.json](firebase/database.rules.json) (solo utenti approvati e non bloccati; ognuno modifica solo ciò che gli spetta). Si provano con `tests/rules_test.py` (vedi "🧪 Prove") e si pubblicano dalla console di Firebase.
 
 ## 📄 Licenza
 
