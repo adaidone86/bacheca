@@ -1,0 +1,603 @@
+/* ===== 🎨 Personalizza (0.8.0) =====
+   Le scelte di ogni utente (⚙️ → 🎨 Personalizza) stanno sul suo telefono (localStorage "bacheca_prefs")
+   e diventano attributi di <html>, messi prima che la pagina si disegni (script in testa a index.html):
+     data-accent = viola | blu | verde | arancio | rosa | notte   → colore principale
+     data-text   = large                                         → testo grande
+     data-theme  = dark                                          → tema scuro
+   I due colori principali sono le variabili --accent e --accent-2, usate al posto dei vecchi #667eea / #764ba2
+   (tranne la categoria "Senza categoria", che resta viola). */
+
+:root {
+    --accent: #667eea;
+    --accent-2: #764ba2;
+    --accent-soft: #f3f0ff;   /* sfondi chiari del colore principale (riquadro Da fissare…) */
+}
+html[data-accent="blu"]     { --accent: #3b82f6; --accent-2: #1e3a8a; --accent-soft: #eaf2ff; }
+html[data-accent="verde"]   { --accent: #26a69a; --accent-2: #2e7d32; --accent-soft: #e8f6f1; }
+html[data-accent="arancio"] { --accent: #fb8c00; --accent-2: #d84315; --accent-soft: #fff3e6; }
+html[data-accent="rosa"]    { --accent: #ec407a; --accent-2: #8e24aa; --accent-soft: #fdeef5; }
+html[data-accent="notte"]   { --accent: #546e7a; --accent-2: #263238; --accent-soft: #eef2f4; }
+
+/* ===== 🔠 Testo grande ===== quasi tutte le misure del testo sono in rem: basta ingrandire la base */
+html[data-text="large"] { font-size: 118%; }
+
+/* ===== 🎨 Pagina Personalizza ===== */
+.pref-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 2px; border-bottom: 1px solid #eee; }
+.pref-row:last-child { border-bottom: none; }
+.pref-text b { display: block; font-size: 1rem; }
+.pref-text span { display: block; font-size: 0.8rem; color: #777; margin-top: 2px; }
+#personalizeModal .pref-switch { position: relative; flex: 0 0 auto; width: 50px; height: 28px; border-radius: 14px; border: none; padding: 0; background: #c9ccd8; cursor: pointer; transition: background 0.25s ease; }
+#personalizeModal .pref-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.3); transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
+#personalizeModal .pref-switch[aria-checked="true"] { background: var(--accent); }
+#personalizeModal .pref-switch[aria-checked="true"]::after { transform: translateX(22px); }
+#personalizeModal .pref-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.pref-colors { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px 2px 12px; }
+#personalizeModal .pref-color { width: 44px; height: 44px; border-radius: 50%; border: 3px solid transparent; padding: 0; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.25); position: relative; }
+#personalizeModal .pref-color[aria-checked="true"] { border-color: #fff; box-shadow: 0 0 0 3px #333; }
+#personalizeModal .pref-color[aria-checked="true"]::after { content: '✓'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 1.2rem; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+.pref-color-name { font-size: 0.8rem; color: #555; margin: -4px 2px 6px; }
+.pref-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+#personalizeModal .pref-chip { padding: 6px 12px; border: 2px solid #d5d8e5; border-radius: 16px; background: transparent; color: #555; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+#personalizeModal .pref-chip[aria-checked="true"] { border-color: var(--accent); background: var(--accent); color: #fff; }
+html[data-theme="dark"] #personalizeModal .pref-chip { border-color: var(--d-border); color: var(--d-text-2); }
+html[data-theme="dark"] #personalizeModal .pref-chip[aria-checked="true"] { border-color: #43a047; background: #43a047; color: #fff; }
+html[data-theme="dark"] #calendarModalText, html[data-theme="dark"] #calendarRememberRow { color: var(--d-text-2) !important; }
+/* Al buio: interruttore acceso verde (il grigio del "nero" si confondeva con lo spento) e pallino nero con il contorno */
+html[data-theme="dark"] #personalizeModal .pref-switch { background: #4a4e66; }
+html[data-theme="dark"] #personalizeModal .pref-switch[aria-checked="true"] { background: #43a047; }
+html[data-theme="dark"] #personalizeModal .pref-color[data-accent="nero"] { border-color: #8a90ad !important; box-shadow: 0 0 0 3px #e6e7ef !important; cursor: default; }
+
+/* ===== 🌙 Tema scuro ===== */
+html[data-theme="dark"] {
+    --d-bg: #12131b;
+    --d-surface: #1e202c;
+    --d-surface-2: #282b3a;
+    --d-surface-3: #323648;
+    --d-text: #e6e7ef;
+    --d-text-2: #a9acbf;
+    --d-border: #3b3f55;
+    --accent-soft: #24263a;
+    /* Con il tema scuro il colore principale è sempre il nero (scelta dell'utente): il colore scelto torna
+       quando il tema scuro si spegne. --accent resta un grigio-ardesia, così i titoli colorati si leggono */
+    --accent: #6c7290;
+    --accent-2: #1c1e29;
+    color-scheme: dark;
+}
+html[data-theme="dark"] body { background: linear-gradient(160deg, #1a1b27 0%, var(--d-bg) 60%) fixed; color: var(--d-text); }
+
+/* >>> generato da dark_from_css.py: regole dei CSS con colori chiari/scuri, in versione scura */
+html[data-theme="dark"] #authModal .auth-tab.active,
+html[data-theme="dark"] #filterBar .filter-count,
+html[data-theme="dark"] #filterBar .filter-opt,
+html[data-theme="dark"] #infoBtn,
+html[data-theme="dark"] #menuBtn,
+html[data-theme="dark"] #menuDropdown,
+html[data-theme="dark"] #settingsBtn,
+html[data-theme="dark"] #viewToggleBtn,
+html[data-theme="dark"] .admin-tab,
+html[data-theme="dark"] .calendar-wrapper,
+html[data-theme="dark"] .day,
+html[data-theme="dark"] .day.other-month,
+html[data-theme="dark"] .day.past-event,
+html[data-theme="dark"] .error-message,
+html[data-theme="dark"] .event-form-modal .category-select-options,
+html[data-theme="dark"] .event-item,
+html[data-theme="dark"] .event-type-choice::before,
+html[data-theme="dark"] .feat-chip.off,
+html[data-theme="dark"] .field-error-msg,
+html[data-theme="dark"] .filter-bar,
+html[data-theme="dark"] .info-content,
+html[data-theme="dark"] .itinerary-add,
+html[data-theme="dark"] .itinerary-day,
+html[data-theme="dark"] .itinerary-day-info,
+html[data-theme="dark"] .itinerary-form,
+html[data-theme="dark"] .itinerary-pager button,
+html[data-theme="dark"] .list-view,
+html[data-theme="dark"] .participant-item,
+html[data-theme="dark"] .proposals-box .ps-card,
+html[data-theme="dark"] .settings-content,
+html[data-theme="dark"] .user-stats div,
+html[data-theme="dark"] .view-choice-btn {
+    background-color: var(--d-surface) !important;
+}
+html[data-theme="dark"] #filterBar .filter-cat.off,
+html[data-theme="dark"] #filterBar .filter-chip,
+html[data-theme="dark"] #filterBar .filter-panel-close,
+html[data-theme="dark"] #filterBar .filter-panel-reset,
+html[data-theme="dark"] #menuDropdown button:hover,
+html[data-theme="dark"] .admin-cards div,
+html[data-theme="dark"] .admin-user,
+html[data-theme="dark"] .auth-error,
+html[data-theme="dark"] .btn-cancel,
+html[data-theme="dark"] .btn-cancel:hover,
+html[data-theme="dark"] .btn-info-close,
+html[data-theme="dark"] .btn-info-close:hover,
+html[data-theme="dark"] .btn-settings-cancel,
+html[data-theme="dark"] .btn-settings-cancel:hover,
+html[data-theme="dark"] .btn-today,
+html[data-theme="dark"] .btn-today:hover,
+html[data-theme="dark"] .day.drag-over,
+html[data-theme="dark"] .day.has-events,
+html[data-theme="dark"] .event-form-modal .category-select-current:disabled,
+html[data-theme="dark"] .event-form-modal .edit-compact input:disabled,
+html[data-theme="dark"] .event-form-modal .edit-compact textarea:disabled,
+html[data-theme="dark"] .event-item:hover,
+html[data-theme="dark"] .feat-bar,
+html[data-theme="dark"] .feat-chip.on,
+html[data-theme="dark"] .field-error,
+html[data-theme="dark"] .info-body::-webkit-scrollbar-track,
+html[data-theme="dark"] .itinerary-actions button,
+html[data-theme="dark"] .itinerary-total,
+html[data-theme="dark"] .itinerary-total.over,
+html[data-theme="dark"] .proposals-box {
+    background-color: var(--d-surface-2) !important;
+}
+html[data-theme="dark"] #adminContent h4,
+html[data-theme="dark"] #authModal .auth-tab,
+html[data-theme="dark"] #filterBar .filter-panel-close,
+html[data-theme="dark"] #menuDropdown button,
+html[data-theme="dark"] .btn-cancel,
+html[data-theme="dark"] .btn-info-close,
+html[data-theme="dark"] .btn-settings-cancel,
+html[data-theme="dark"] .event-form-modal .category-select-current:disabled,
+html[data-theme="dark"] .event-form-modal .edit-compact input:disabled,
+html[data-theme="dark"] .event-form-modal .edit-compact textarea:disabled,
+html[data-theme="dark"] .event-title,
+html[data-theme="dark"] .feat-details,
+html[data-theme="dark"] .filter-bar,
+html[data-theme="dark"] .form-group label,
+html[data-theme="dark"] .itinerary-day,
+html[data-theme="dark"] .itinerary-day-info,
+html[data-theme="dark"] .itinerary-plan,
+html[data-theme="dark"] .modal-tab:not(.active),
+html[data-theme="dark"] .participant-item,
+html[data-theme="dark"] .participant-item span,
+html[data-theme="dark"] .proposals-box .ps-card-title,
+html[data-theme="dark"] .settings-input-group label,
+html[data-theme="dark"] .user-stats b {
+    color: var(--d-text) !important;
+}
+html[data-theme="dark"] #filterBar .filter-cat.off,
+html[data-theme="dark"] #filterBar .filter-chips:empty::before,
+html[data-theme="dark"] #filterBar .filter-hint,
+html[data-theme="dark"] .admin-cards span,
+html[data-theme="dark"] .auth-form .hint,
+html[data-theme="dark"] .day-modal-hint,
+html[data-theme="dark"] .day.other-month .day-number,
+html[data-theme="dark"] .day.past-event .day-number,
+html[data-theme="dark"] .empty-list,
+html[data-theme="dark"] .empty-state,
+html[data-theme="dark"] .error-message p,
+html[data-theme="dark"] .event-location,
+html[data-theme="dark"] .event-notes,
+html[data-theme="dark"] .event-time,
+html[data-theme="dark"] .feat-chip.off,
+html[data-theme="dark"] .feat-group-title span,
+html[data-theme="dark"] .feat-legend,
+html[data-theme="dark"] .info-body,
+html[data-theme="dark"] .itinerary-by,
+html[data-theme="dark"] .itinerary-empty,
+html[data-theme="dark"] .itinerary-note,
+html[data-theme="dark"] .modal-tab,
+html[data-theme="dark"] .proposals-box .ps-card-line,
+html[data-theme="dark"] .settings-subtitle,
+html[data-theme="dark"] .user-stats span {
+    color: var(--d-text-2) !important;
+}
+html[data-theme="dark"] #authModal .auth-tabs,
+html[data-theme="dark"] #filterBar .filter-panel,
+html[data-theme="dark"] #menuDropdown button,
+html[data-theme="dark"] .auth-form input,
+html[data-theme="dark"] .day,
+html[data-theme="dark"] .event-form-modal .edit-compact input[type="date"],
+html[data-theme="dark"] .event-form-modal .edit-compact input[type="number"],
+html[data-theme="dark"] .event-form-modal .edit-compact input[type="text"],
+html[data-theme="dark"] .event-form-modal .edit-compact input[type="time"],
+html[data-theme="dark"] .event-notes,
+html[data-theme="dark"] .event-participants,
+html[data-theme="dark"] .form-group input[type="text"],
+html[data-theme="dark"] .form-group textarea,
+html[data-theme="dark"] .itinerary-form input,
+html[data-theme="dark"] .itinerary-form textarea,
+html[data-theme="dark"] .itinerary-stop,
+html[data-theme="dark"] .modal-tabs,
+html[data-theme="dark"] .participant-item,
+html[data-theme="dark"] .release-old,
+html[data-theme="dark"] .settings-input-group input,
+html[data-theme="dark"] .user-stats div {
+    border-color: var(--d-border) !important;
+}
+/* <<< fine della parte generata */
+
+/* Superfici principali */
+html[data-theme="dark"] .container > *:not(header),
+html[data-theme="dark"] .calendar-wrapper,
+html[data-theme="dark"] .list-view,
+html[data-theme="dark"] .filter-bar,
+html[data-theme="dark"] .modal-content,
+html[data-theme="dark"] .settings-content,
+html[data-theme="dark"] .info-content,
+html[data-theme="dark"] .gif-content,
+html[data-theme="dark"] #menuDropdown,
+html[data-theme="dark"] #adminContent,
+html[data-theme="dark"] .admin-user,
+html[data-theme="dark"] .event-item,
+html[data-theme="dark"] .ps-card {
+    background-color: var(--d-surface) !important;
+    color: var(--d-text) !important;
+}
+html[data-theme="dark"] #calendarView .day { background-color: var(--d-surface-2) !important; color: var(--d-text) !important; border-color: var(--d-border) !important; }
+html[data-theme="dark"] #calendarView .day.other-month,
+html[data-theme="dark"] #calendarView .day.past-event { background-color: #191a24 !important; color: #6d7088 !important; }
+html[data-theme="dark"] .proposals-box { background: var(--accent-soft) !important; }
+html[data-theme="dark"] .proposals-box .ps-card-title { color: var(--d-text) !important; }
+html[data-theme="dark"] .proposals-box .ps-card-line { color: var(--d-text-2) !important; }
+html[data-theme="dark"] .proposals-box .ps-voted { color: #81c784 !important; }
+html[data-theme="dark"] .proposals-box .ps-tovote { color: #ffb74d !important; }
+/* Le finestre di evento, viaggio e proposta hanno lo sfondo del colore della categoria: al buio un velo scuro sopra */
+html[data-theme="dark"] .event-form-modal .modal-content { box-shadow: inset 0 0 0 100vmax rgba(10, 11, 18, 0.55), 0 20px 60px rgba(0,0,0,0.5) !important; }
+html[data-theme="dark"] .btn-today { background: var(--d-surface-3) !important; color: var(--d-text) !important; }
+
+/* Testi */
+html[data-theme="dark"] h1, html[data-theme="dark"] h2, html[data-theme="dark"] h3, html[data-theme="dark"] h4,
+html[data-theme="dark"] label, html[data-theme="dark"] strong, html[data-theme="dark"] b { color: inherit; }
+html[data-theme="dark"] .pref-text span, html[data-theme="dark"] .pref-color-name { color: var(--d-text-2); }
+html[data-theme="dark"] .pref-row { border-color: var(--d-border); }
+html[data-theme="dark"] #personalizeModal .pref-color[aria-checked="true"] { box-shadow: 0 0 0 3px var(--d-text); border-color: var(--d-surface); }
+
+/* Campi */
+html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html[data-theme="dark"] textarea,
+html[data-theme="dark"] select {
+    background-color: var(--d-surface-2) !important;
+    color: var(--d-text) !important;
+    border-color: var(--d-border) !important;
+}
+html[data-theme="dark"] input::placeholder, html[data-theme="dark"] textarea::placeholder { color: #7d8099 !important; }
+
+/* Colori scritti a mano negli stili in linea (index.html e script.js): bianchi e grigi chiari → superfici scure,
+   testi scuri → chiari. Elenco preciso dei colori chiari usati (generato): i colori delle categorie e dei pulsanti non sono toccati */
+html[data-theme="dark"] [style*="background: #fff;"],
+html[data-theme="dark"] [style*="background: #fff "],
+html[data-theme="dark"] [style*="background: #fff\""],
+html[data-theme="dark"] [style*="background:#fff;"],
+html[data-theme="dark"] [style*="background:#fff "],
+html[data-theme="dark"] [style*="background:#fff\""],
+html[data-theme="dark"] [style*="background-color: #fff;"],
+html[data-theme="dark"] [style*="background-color: #fff "],
+html[data-theme="dark"] [style*="background-color: #fff\""],
+html[data-theme="dark"] [style*="background-color:#fff;"],
+html[data-theme="dark"] [style*="background-color:#fff "],
+html[data-theme="dark"] [style*="background-color:#fff\""],
+html[data-theme="dark"] [style*="background: #ffffff;"],
+html[data-theme="dark"] [style*="background: #ffffff "],
+html[data-theme="dark"] [style*="background: #ffffff\""],
+html[data-theme="dark"] [style*="background:#ffffff;"],
+html[data-theme="dark"] [style*="background:#ffffff "],
+html[data-theme="dark"] [style*="background:#ffffff\""],
+html[data-theme="dark"] [style*="background-color: #ffffff;"],
+html[data-theme="dark"] [style*="background-color: #ffffff "],
+html[data-theme="dark"] [style*="background-color: #ffffff\""],
+html[data-theme="dark"] [style*="background-color:#ffffff;"],
+html[data-theme="dark"] [style*="background-color:#ffffff "],
+html[data-theme="dark"] [style*="background-color:#ffffff\""],
+html[data-theme="dark"] [style*="background: white;"],
+html[data-theme="dark"] [style*="background: white "],
+html[data-theme="dark"] [style*="background: white\""],
+html[data-theme="dark"] [style*="background:white;"],
+html[data-theme="dark"] [style*="background:white "],
+html[data-theme="dark"] [style*="background:white\""],
+html[data-theme="dark"] [style*="background-color: white;"],
+html[data-theme="dark"] [style*="background-color: white "],
+html[data-theme="dark"] [style*="background-color: white\""],
+html[data-theme="dark"] [style*="background-color:white;"],
+html[data-theme="dark"] [style*="background-color:white "],
+html[data-theme="dark"] [style*="background-color:white\""],
+html[data-theme="dark"] [style*="background: rgb(255, 255, 255)"],
+html[data-theme="dark"] [style*="background-color: rgb(255, 255, 255)"] {
+    background: var(--d-surface) !important;
+}
+html[data-theme="dark"] [style*="background: #f0f0f0;"],
+html[data-theme="dark"] [style*="background: #f0f0f0 "],
+html[data-theme="dark"] [style*="background: #f0f0f0\""],
+html[data-theme="dark"] [style*="background:#f0f0f0;"],
+html[data-theme="dark"] [style*="background:#f0f0f0 "],
+html[data-theme="dark"] [style*="background:#f0f0f0\""],
+html[data-theme="dark"] [style*="background: rgb(240, 240, 240)"],
+html[data-theme="dark"] [style*="background-color: #f0f0f0;"],
+html[data-theme="dark"] [style*="background-color: #f0f0f0 "],
+html[data-theme="dark"] [style*="background-color: #f0f0f0\""],
+html[data-theme="dark"] [style*="background-color:#f0f0f0;"],
+html[data-theme="dark"] [style*="background-color:#f0f0f0 "],
+html[data-theme="dark"] [style*="background-color:#f0f0f0\""],
+html[data-theme="dark"] [style*="background-color: rgb(240, 240, 240)"],
+html[data-theme="dark"] [style*="background: #eee;"],
+html[data-theme="dark"] [style*="background: #eee "],
+html[data-theme="dark"] [style*="background: #eee\""],
+html[data-theme="dark"] [style*="background:#eee;"],
+html[data-theme="dark"] [style*="background:#eee "],
+html[data-theme="dark"] [style*="background:#eee\""],
+html[data-theme="dark"] [style*="background: rgb(238, 238, 238)"],
+html[data-theme="dark"] [style*="background-color: #eee;"],
+html[data-theme="dark"] [style*="background-color: #eee "],
+html[data-theme="dark"] [style*="background-color: #eee\""],
+html[data-theme="dark"] [style*="background-color:#eee;"],
+html[data-theme="dark"] [style*="background-color:#eee "],
+html[data-theme="dark"] [style*="background-color:#eee\""],
+html[data-theme="dark"] [style*="background-color: rgb(238, 238, 238)"],
+html[data-theme="dark"] [style*="background: #f5f5f5;"],
+html[data-theme="dark"] [style*="background: #f5f5f5 "],
+html[data-theme="dark"] [style*="background: #f5f5f5\""],
+html[data-theme="dark"] [style*="background:#f5f5f5;"],
+html[data-theme="dark"] [style*="background:#f5f5f5 "],
+html[data-theme="dark"] [style*="background:#f5f5f5\""],
+html[data-theme="dark"] [style*="background: rgb(245, 245, 245)"],
+html[data-theme="dark"] [style*="background-color: #f5f5f5;"],
+html[data-theme="dark"] [style*="background-color: #f5f5f5 "],
+html[data-theme="dark"] [style*="background-color: #f5f5f5\""],
+html[data-theme="dark"] [style*="background-color:#f5f5f5;"],
+html[data-theme="dark"] [style*="background-color:#f5f5f5 "],
+html[data-theme="dark"] [style*="background-color:#f5f5f5\""],
+html[data-theme="dark"] [style*="background-color: rgb(245, 245, 245)"],
+html[data-theme="dark"] [style*="background: #f7f8ff;"],
+html[data-theme="dark"] [style*="background: #f7f8ff "],
+html[data-theme="dark"] [style*="background: #f7f8ff\""],
+html[data-theme="dark"] [style*="background:#f7f8ff;"],
+html[data-theme="dark"] [style*="background:#f7f8ff "],
+html[data-theme="dark"] [style*="background:#f7f8ff\""],
+html[data-theme="dark"] [style*="background: rgb(247, 248, 255)"],
+html[data-theme="dark"] [style*="background-color: #f7f8ff;"],
+html[data-theme="dark"] [style*="background-color: #f7f8ff "],
+html[data-theme="dark"] [style*="background-color: #f7f8ff\""],
+html[data-theme="dark"] [style*="background-color:#f7f8ff;"],
+html[data-theme="dark"] [style*="background-color:#f7f8ff "],
+html[data-theme="dark"] [style*="background-color:#f7f8ff\""],
+html[data-theme="dark"] [style*="background-color: rgb(247, 248, 255)"],
+html[data-theme="dark"] [style*="background: #f7f7fb;"],
+html[data-theme="dark"] [style*="background: #f7f7fb "],
+html[data-theme="dark"] [style*="background: #f7f7fb\""],
+html[data-theme="dark"] [style*="background:#f7f7fb;"],
+html[data-theme="dark"] [style*="background:#f7f7fb "],
+html[data-theme="dark"] [style*="background:#f7f7fb\""],
+html[data-theme="dark"] [style*="background: rgb(247, 247, 251)"],
+html[data-theme="dark"] [style*="background-color: #f7f7fb;"],
+html[data-theme="dark"] [style*="background-color: #f7f7fb "],
+html[data-theme="dark"] [style*="background-color: #f7f7fb\""],
+html[data-theme="dark"] [style*="background-color:#f7f7fb;"],
+html[data-theme="dark"] [style*="background-color:#f7f7fb "],
+html[data-theme="dark"] [style*="background-color:#f7f7fb\""],
+html[data-theme="dark"] [style*="background-color: rgb(247, 247, 251)"],
+html[data-theme="dark"] [style*="background: #ddd;"],
+html[data-theme="dark"] [style*="background: #ddd "],
+html[data-theme="dark"] [style*="background: #ddd\""],
+html[data-theme="dark"] [style*="background:#ddd;"],
+html[data-theme="dark"] [style*="background:#ddd "],
+html[data-theme="dark"] [style*="background:#ddd\""],
+html[data-theme="dark"] [style*="background: rgb(221, 221, 221)"],
+html[data-theme="dark"] [style*="background-color: #ddd;"],
+html[data-theme="dark"] [style*="background-color: #ddd "],
+html[data-theme="dark"] [style*="background-color: #ddd\""],
+html[data-theme="dark"] [style*="background-color:#ddd;"],
+html[data-theme="dark"] [style*="background-color:#ddd "],
+html[data-theme="dark"] [style*="background-color:#ddd\""],
+html[data-theme="dark"] [style*="background-color: rgb(221, 221, 221)"],
+html[data-theme="dark"] [style*="background: #eef0ff;"],
+html[data-theme="dark"] [style*="background: #eef0ff "],
+html[data-theme="dark"] [style*="background: #eef0ff\""],
+html[data-theme="dark"] [style*="background:#eef0ff;"],
+html[data-theme="dark"] [style*="background:#eef0ff "],
+html[data-theme="dark"] [style*="background:#eef0ff\""],
+html[data-theme="dark"] [style*="background: rgb(238, 240, 255)"],
+html[data-theme="dark"] [style*="background-color: #eef0ff;"],
+html[data-theme="dark"] [style*="background-color: #eef0ff "],
+html[data-theme="dark"] [style*="background-color: #eef0ff\""],
+html[data-theme="dark"] [style*="background-color:#eef0ff;"],
+html[data-theme="dark"] [style*="background-color:#eef0ff "],
+html[data-theme="dark"] [style*="background-color:#eef0ff\""],
+html[data-theme="dark"] [style*="background-color: rgb(238, 240, 255)"],
+html[data-theme="dark"] [style*="background: #eef0fd;"],
+html[data-theme="dark"] [style*="background: #eef0fd "],
+html[data-theme="dark"] [style*="background: #eef0fd\""],
+html[data-theme="dark"] [style*="background:#eef0fd;"],
+html[data-theme="dark"] [style*="background:#eef0fd "],
+html[data-theme="dark"] [style*="background:#eef0fd\""],
+html[data-theme="dark"] [style*="background: rgb(238, 240, 253)"],
+html[data-theme="dark"] [style*="background-color: #eef0fd;"],
+html[data-theme="dark"] [style*="background-color: #eef0fd "],
+html[data-theme="dark"] [style*="background-color: #eef0fd\""],
+html[data-theme="dark"] [style*="background-color:#eef0fd;"],
+html[data-theme="dark"] [style*="background-color:#eef0fd "],
+html[data-theme="dark"] [style*="background-color:#eef0fd\""],
+html[data-theme="dark"] [style*="background-color: rgb(238, 240, 253)"],
+html[data-theme="dark"] [style*="background: #f1f1f1;"],
+html[data-theme="dark"] [style*="background: #f1f1f1 "],
+html[data-theme="dark"] [style*="background: #f1f1f1\""],
+html[data-theme="dark"] [style*="background:#f1f1f1;"],
+html[data-theme="dark"] [style*="background:#f1f1f1 "],
+html[data-theme="dark"] [style*="background:#f1f1f1\""],
+html[data-theme="dark"] [style*="background: rgb(241, 241, 241)"],
+html[data-theme="dark"] [style*="background-color: #f1f1f1;"],
+html[data-theme="dark"] [style*="background-color: #f1f1f1 "],
+html[data-theme="dark"] [style*="background-color: #f1f1f1\""],
+html[data-theme="dark"] [style*="background-color:#f1f1f1;"],
+html[data-theme="dark"] [style*="background-color:#f1f1f1 "],
+html[data-theme="dark"] [style*="background-color:#f1f1f1\""],
+html[data-theme="dark"] [style*="background-color: rgb(241, 241, 241)"],
+html[data-theme="dark"] [style*="background: #f3f0ff;"],
+html[data-theme="dark"] [style*="background: #f3f0ff "],
+html[data-theme="dark"] [style*="background: #f3f0ff\""],
+html[data-theme="dark"] [style*="background:#f3f0ff;"],
+html[data-theme="dark"] [style*="background:#f3f0ff "],
+html[data-theme="dark"] [style*="background:#f3f0ff\""],
+html[data-theme="dark"] [style*="background: rgb(243, 240, 255)"],
+html[data-theme="dark"] [style*="background-color: #f3f0ff;"],
+html[data-theme="dark"] [style*="background-color: #f3f0ff "],
+html[data-theme="dark"] [style*="background-color: #f3f0ff\""],
+html[data-theme="dark"] [style*="background-color:#f3f0ff;"],
+html[data-theme="dark"] [style*="background-color:#f3f0ff "],
+html[data-theme="dark"] [style*="background-color:#f3f0ff\""],
+html[data-theme="dark"] [style*="background-color: rgb(243, 240, 255)"],
+html[data-theme="dark"] [style*="background: #fafafa;"],
+html[data-theme="dark"] [style*="background: #fafafa "],
+html[data-theme="dark"] [style*="background: #fafafa\""],
+html[data-theme="dark"] [style*="background:#fafafa;"],
+html[data-theme="dark"] [style*="background:#fafafa "],
+html[data-theme="dark"] [style*="background:#fafafa\""],
+html[data-theme="dark"] [style*="background: rgb(250, 250, 250)"],
+html[data-theme="dark"] [style*="background-color: #fafafa;"],
+html[data-theme="dark"] [style*="background-color: #fafafa "],
+html[data-theme="dark"] [style*="background-color: #fafafa\""],
+html[data-theme="dark"] [style*="background-color:#fafafa;"],
+html[data-theme="dark"] [style*="background-color:#fafafa "],
+html[data-theme="dark"] [style*="background-color:#fafafa\""],
+html[data-theme="dark"] [style*="background-color: rgb(250, 250, 250)"],
+html[data-theme="dark"] [style*="background: #f4f5fb;"],
+html[data-theme="dark"] [style*="background: #f4f5fb "],
+html[data-theme="dark"] [style*="background: #f4f5fb\""],
+html[data-theme="dark"] [style*="background:#f4f5fb;"],
+html[data-theme="dark"] [style*="background:#f4f5fb "],
+html[data-theme="dark"] [style*="background:#f4f5fb\""],
+html[data-theme="dark"] [style*="background: rgb(244, 245, 251)"],
+html[data-theme="dark"] [style*="background-color: #f4f5fb;"],
+html[data-theme="dark"] [style*="background-color: #f4f5fb "],
+html[data-theme="dark"] [style*="background-color: #f4f5fb\""],
+html[data-theme="dark"] [style*="background-color:#f4f5fb;"],
+html[data-theme="dark"] [style*="background-color:#f4f5fb "],
+html[data-theme="dark"] [style*="background-color:#f4f5fb\""],
+html[data-theme="dark"] [style*="background-color: rgb(244, 245, 251)"],
+html[data-theme="dark"] [style*="background: #f8f9fa;"],
+html[data-theme="dark"] [style*="background: #f8f9fa "],
+html[data-theme="dark"] [style*="background: #f8f9fa\""],
+html[data-theme="dark"] [style*="background:#f8f9fa;"],
+html[data-theme="dark"] [style*="background:#f8f9fa "],
+html[data-theme="dark"] [style*="background:#f8f9fa\""],
+html[data-theme="dark"] [style*="background: rgb(248, 249, 250)"],
+html[data-theme="dark"] [style*="background-color: #f8f9fa;"],
+html[data-theme="dark"] [style*="background-color: #f8f9fa "],
+html[data-theme="dark"] [style*="background-color: #f8f9fa\""],
+html[data-theme="dark"] [style*="background-color:#f8f9fa;"],
+html[data-theme="dark"] [style*="background-color:#f8f9fa "],
+html[data-theme="dark"] [style*="background-color:#f8f9fa\""],
+html[data-theme="dark"] [style*="background-color: rgb(248, 249, 250)"] {
+    background: var(--d-surface-2) !important;
+}
+html[data-theme="dark"] [style*="background: #ffebee;"],
+html[data-theme="dark"] [style*="background: #ffebee "],
+html[data-theme="dark"] [style*="background: #ffebee\""],
+html[data-theme="dark"] [style*="background:#ffebee;"],
+html[data-theme="dark"] [style*="background:#ffebee "],
+html[data-theme="dark"] [style*="background:#ffebee\""],
+html[data-theme="dark"] [style*="background: rgb(255, 235, 238)"],
+html[data-theme="dark"] [style*="background-color: #ffebee;"],
+html[data-theme="dark"] [style*="background-color: #ffebee "],
+html[data-theme="dark"] [style*="background-color: #ffebee\""],
+html[data-theme="dark"] [style*="background-color:#ffebee;"],
+html[data-theme="dark"] [style*="background-color:#ffebee "],
+html[data-theme="dark"] [style*="background-color:#ffebee\""],
+html[data-theme="dark"] [style*="background-color: rgb(255, 235, 238)"],
+html[data-theme="dark"] [style*="background: #fff5f5;"],
+html[data-theme="dark"] [style*="background: #fff5f5 "],
+html[data-theme="dark"] [style*="background: #fff5f5\""],
+html[data-theme="dark"] [style*="background:#fff5f5;"],
+html[data-theme="dark"] [style*="background:#fff5f5 "],
+html[data-theme="dark"] [style*="background:#fff5f5\""],
+html[data-theme="dark"] [style*="background: rgb(255, 245, 245)"],
+html[data-theme="dark"] [style*="background-color: #fff5f5;"],
+html[data-theme="dark"] [style*="background-color: #fff5f5 "],
+html[data-theme="dark"] [style*="background-color: #fff5f5\""],
+html[data-theme="dark"] [style*="background-color:#fff5f5;"],
+html[data-theme="dark"] [style*="background-color:#fff5f5 "],
+html[data-theme="dark"] [style*="background-color:#fff5f5\""],
+html[data-theme="dark"] [style*="background-color: rgb(255, 245, 245)"] {
+    background: #3a2226 !important;
+}
+html[data-theme="dark"] [style*="background: #e8f5e9;"],
+html[data-theme="dark"] [style*="background: #e8f5e9 "],
+html[data-theme="dark"] [style*="background: #e8f5e9\""],
+html[data-theme="dark"] [style*="background:#e8f5e9;"],
+html[data-theme="dark"] [style*="background:#e8f5e9 "],
+html[data-theme="dark"] [style*="background:#e8f5e9\""],
+html[data-theme="dark"] [style*="background: rgb(232, 245, 233)"],
+html[data-theme="dark"] [style*="background-color: #e8f5e9;"],
+html[data-theme="dark"] [style*="background-color: #e8f5e9 "],
+html[data-theme="dark"] [style*="background-color: #e8f5e9\""],
+html[data-theme="dark"] [style*="background-color:#e8f5e9;"],
+html[data-theme="dark"] [style*="background-color:#e8f5e9 "],
+html[data-theme="dark"] [style*="background-color:#e8f5e9\""],
+html[data-theme="dark"] [style*="background-color: rgb(232, 245, 233)"] {
+    background: #1f3326 !important;
+}
+html[data-theme="dark"] [style*="background: #fff3cd;"],
+html[data-theme="dark"] [style*="background: #fff3cd "],
+html[data-theme="dark"] [style*="background: #fff3cd\""],
+html[data-theme="dark"] [style*="background:#fff3cd;"],
+html[data-theme="dark"] [style*="background:#fff3cd "],
+html[data-theme="dark"] [style*="background:#fff3cd\""],
+html[data-theme="dark"] [style*="background: rgb(255, 243, 205)"],
+html[data-theme="dark"] [style*="background-color: #fff3cd;"],
+html[data-theme="dark"] [style*="background-color: #fff3cd "],
+html[data-theme="dark"] [style*="background-color: #fff3cd\""],
+html[data-theme="dark"] [style*="background-color:#fff3cd;"],
+html[data-theme="dark"] [style*="background-color:#fff3cd "],
+html[data-theme="dark"] [style*="background-color:#fff3cd\""],
+html[data-theme="dark"] [style*="background-color: rgb(255, 243, 205)"],
+html[data-theme="dark"] [style*="background: #fff8e1;"],
+html[data-theme="dark"] [style*="background: #fff8e1 "],
+html[data-theme="dark"] [style*="background: #fff8e1\""],
+html[data-theme="dark"] [style*="background:#fff8e1;"],
+html[data-theme="dark"] [style*="background:#fff8e1 "],
+html[data-theme="dark"] [style*="background:#fff8e1\""],
+html[data-theme="dark"] [style*="background: rgb(255, 248, 225)"],
+html[data-theme="dark"] [style*="background-color: #fff8e1;"],
+html[data-theme="dark"] [style*="background-color: #fff8e1 "],
+html[data-theme="dark"] [style*="background-color: #fff8e1\""],
+html[data-theme="dark"] [style*="background-color:#fff8e1;"],
+html[data-theme="dark"] [style*="background-color:#fff8e1 "],
+html[data-theme="dark"] [style*="background-color:#fff8e1\""],
+html[data-theme="dark"] [style*="background-color: rgb(255, 248, 225)"] {
+    background: #3a3320 !important;
+}
+html[data-theme="dark"] [style*="background: #e3f2fd;"],
+html[data-theme="dark"] [style*="background: #e3f2fd "],
+html[data-theme="dark"] [style*="background: #e3f2fd\""],
+html[data-theme="dark"] [style*="background:#e3f2fd;"],
+html[data-theme="dark"] [style*="background:#e3f2fd "],
+html[data-theme="dark"] [style*="background:#e3f2fd\""],
+html[data-theme="dark"] [style*="background: rgb(227, 242, 253)"],
+html[data-theme="dark"] [style*="background-color: #e3f2fd;"],
+html[data-theme="dark"] [style*="background-color: #e3f2fd "],
+html[data-theme="dark"] [style*="background-color: #e3f2fd\""],
+html[data-theme="dark"] [style*="background-color:#e3f2fd;"],
+html[data-theme="dark"] [style*="background-color:#e3f2fd "],
+html[data-theme="dark"] [style*="background-color:#e3f2fd\""],
+html[data-theme="dark"] [style*="background-color: rgb(227, 242, 253)"] {
+    background: #1f2c3d !important;
+}
+html[data-theme="dark"] [style*="background: rgba(255, 255, 255, 0.9"], html[data-theme="dark"] [style*="background: rgba(255,255,255,0.9"],
+html[data-theme="dark"] [style*="background: rgba(255, 255, 255, 0.8"] {
+    background: rgba(30, 32, 44, 0.92) !important;
+}
+html[data-theme="dark"] [style*="color: #333"], html[data-theme="dark"] [style*="color:#333"],
+html[data-theme="dark"] [style*="color: #222"], html[data-theme="dark"] [style*="color: #444"],
+html[data-theme="dark"] [style*="color: #555"], html[data-theme="dark"] [style*="color: rgb(51, 51, 51)"],
+html[data-theme="dark"] [style*="color: black"] {
+    color: var(--d-text) !important;
+}
+html[data-theme="dark"] [style*="color: #666"], html[data-theme="dark"] [style*="color:#666"],
+html[data-theme="dark"] [style*="color: #777"], html[data-theme="dark"] [style*="color: #888"], html[data-theme="dark"] [style*="color:#888"],
+html[data-theme="dark"] [style*="color: #999"], html[data-theme="dark"] [style*="color:#999"],
+html[data-theme="dark"] [style*="color: rgb(102, 102, 102)"], html[data-theme="dark"] [style*="color: rgb(153, 153, 153)"] {
+    color: var(--d-text-2) !important;
+}
+html[data-theme="dark"] [style*="border-bottom: 1px solid #eee"], html[data-theme="dark"] [style*="border: 1px solid #eee"],
+html[data-theme="dark"] [style*="border: 1px solid #ddd"], html[data-theme="dark"] [style*="border-top: 1px solid #eee"] {
+    border-color: var(--d-border) !important;
+}
+/* Voci del menu ⚙️ */
+html[data-theme="dark"] #menuDropdown button { color: var(--d-text) !important; border-color: var(--d-border) !important; }
+html[data-theme="dark"] #menuDropdown button:hover { background: var(--d-surface-2) !important; }
+html[data-theme="dark"] #userProfileBtn { color: #64b5f6 !important; }
+html[data-theme="dark"] #adminBtn { color: #ef9a9a !important; }
+
+/* Immagini e omini restano come sono */
+html[data-theme="dark"] img, html[data-theme="dark"] svg { color-scheme: light; }
