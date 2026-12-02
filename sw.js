@@ -8,7 +8,7 @@
 //
 // Cambiando CACHE_NAME le copie vecchie vengono cancellate all'attivazione.
 
-const CACHE_NAME = 'bacheca-v6';
+const CACHE_NAME = 'bacheca-v7';
 
 // File salvati all'installazione, così l'app si apre anche offline.
 // Percorsi relativi alla posizione di sw.js: funziona in qualsiasi cartella.
@@ -19,6 +19,7 @@ const APP_FILES = [
   './js/script.js',
   './css/style-desktop.css',
   './css/style-mobile.css',
+  './css/theme.css',
   './manifest.json',
   './versione',
   './testi/titolo',

@@ -37,7 +37,8 @@
 3️⃣ CREARE UN EVENTO
    • Nel calendario tocca un giorno (da domani in poi);
      sul telefono, se il giorno ha già degli eventi, tocca "➕ Aggiungi"
-   • Nella lista tocca il pulsante tondo ➕ in basso a destra e scegli il giorno
+   • Nella lista tocca il pulsante tondo ➕ in basso a destra: si apre subito
+     "Nuovo evento" con la data di domani, che cambi nel campo 📅 Data
    • Compila i campi:
       - Nome evento e Data: obbligatori
       - Ora, Luogo, Categoria, 💶 Quota (vuota = Gratis) e Note: facoltativi
@@ -184,6 +185,36 @@
       🏞️ Escursioni (Arancione)
    • Ogni tanto in cima può comparire una striscia gialla
      con un avviso importante per tutto il gruppo
+
+🎨 PERSONALIZZA
+   • Da ⚙️ → 🎨 Personalizza scegli come vedere la Bacheca
+   • 🔠 Testo grande: scritte più grandi in tutta l'app
+   • 🌙 Tema scuro: sfondi scuri e colore nero, più riposanti per gli occhi
+   • 🎨 Colore principale: viola, blu, verde, arancio, rosa o notte.
+     Con il tema scuro acceso c'è solo il nero; spegnendolo torna
+     il colore che avevi scelto
+   • 📅 Proponi il calendario: quando partecipi (o crei un evento o un viaggio)
+     ti chiede se aggiungerlo al calendario del telefono.
+     Sotto scegli quale: "Chiedi ogni volta", "Google Calendar"
+     o "Altro calendario" (iPhone, Samsung, Outlook…)
+   • Le notifiche si scelgono dalla campanella 🔔 → ⚙️ Impostazioni notifiche
+   • Ogni scelta si accende e si spegne con il suo interruttore
+     e vale solo sul telefono (o computer) che stai usando
+
+📅 CALENDARIO DEL TELEFONO
+   • Quando tocchi "Voglio partecipare" (o crei un evento o un viaggio)
+     la Bacheca chiede "📅 Aggiungere al calendario?"
+   • 📅 Google Calendar: si apre Google Calendar con l'evento già scritto,
+     tocca "Salva"
+   • 📅 Altro calendario: per iPhone, Samsung, Outlook e gli altri.
+     Il telefono apre l'evento e chiede di aggiungerlo
+   • Spunta "Ricorda la scelta" per avere un pulsante solo le volte dopo
+   • Dentro ogni evento a cui partecipi, in 👥 Partecipanti, c'è
+     "📅 Aggiungi al mio calendario" per farlo quando vuoi
+   • Se cambi data, ora o luogo di un evento che avevi aggiunto,
+     la Bacheca ti propone di aggiungere la versione nuova
+   • Con "Non posso più" ti ricorda di toglierlo dal calendario:
+     la Bacheca non può toglierlo da sola
 
 🔟 GUIDA E NOVITÀ
    • La guida a schede è in due parti:

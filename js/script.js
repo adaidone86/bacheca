@@ -1037,7 +1037,7 @@ class BacheaCalendar {
 
     async logout() {
         this.closeUserProfile();
-        const confirmed = await this.showConfirmDialog('Vuoi uscire dal tuo account su questo dispositivo?', 'Esci', '#667eea');
+        const confirmed = await this.showConfirmDialog('Vuoi uscire dal tuo account su questo dispositivo?', 'Esci', 'var(--accent)');
         if (!confirmed) return;
         await this.stopPresence(); // l'omino sparisce subito per gli altri
         this.userId = null; // evita il doppio reload dal listener di onAuthStateChanged
@@ -1055,6 +1055,8 @@ class BacheaCalendar {
         this.setupLimitWarnings();
         this.setupAdminListeners();
         this.setupAvatarListeners();
+        this.setupPersonalize();
+        this.setupCalendarChoice();
         this.setupScrollLock();
         this.setupErrorLog();
         this.setupTripListeners();
@@ -1719,23 +1721,6 @@ class BacheaCalendar {
             });
         }
 
-        // Select Day Modal
-        const closeSelectDayBtn = document.getElementById('closeSelectDayBtn');
-        if (closeSelectDayBtn) {
-            closeSelectDayBtn.addEventListener('click', () => {
-                this.closeSelectDayModal();
-            });
-        }
-
-        const selectDayModal = document.getElementById('selectDayModal');
-        if (selectDayModal) {
-            selectDayModal.addEventListener('click', (e) => {
-                if (e.target === selectDayModal) {
-                    this.closeSelectDayModal();
-                }
-            });
-        }
-
         this.setupProposalListeners();
     }
 
@@ -2216,7 +2201,7 @@ class BacheaCalendar {
             endAt: this.endAtFor(fields.date, fields.endDate) // da quando è passato (pulizia giornaliera, 0.7.2)
         });
         database.ref(`events/${id}`).set(trip)
-            .then(() => { this.recordStat('tripsCreated'); this.showSuccessPopup('Viaggio aggiunto con successo!'); })
+            .then(() => { this.recordStat('tripsCreated'); if (!this.calendarAdd(trip, false, '✅ Viaggio aggiunto!')) this.showSuccessPopup('Viaggio aggiunto con successo!'); })
             .catch(error => this.notifyWriteError('Creazione del viaggio', error));
         this.closeModal();
     }
@@ -2809,7 +2794,9 @@ class BacheaCalendar {
 
                     // Scrive solo la propria iscrizione: non tocca quelle degli altri
                     if (this.editingNote) {
+                        const left = this.getEditingEvent();
                         database.ref(`events/${this.editingNote.id}/participants/${this.userId}`).remove()
+                            .then(() => this.calendarRemove(left))
                             .catch(error => this.notifyWriteError('Ritiro dall\'evento', error));
                     }
                 });
@@ -2854,6 +2841,7 @@ class BacheaCalendar {
         btn.style.cursor = full ? 'default' : 'pointer';
         const countEl = document.getElementById('participantCountDisplay');
         if (countEl && this.isTrip(event) && event.maxParticipants) countEl.textContent = `${this.editParticipantsList.length}/${event.maxParticipants}`;
+        this.updateCalendarButton();
     }
 
     addCurrentUserToParticipants() {
@@ -2876,8 +2864,9 @@ class BacheaCalendar {
 
             // Scrive solo la propria iscrizione: non tocca quelle degli altri
             if (this.editingNote) {
+                const joined = this.getEditingEvent();
                 database.ref(`events/${this.editingNote.id}/participants/${this.userId}`).set(true)
-                    .then(() => { this.recordStat('joins'); this.showSuccessPopup('Adesso sei un partecipante!'); })
+                    .then(() => { this.recordStat('joins'); if (!this.calendarAdd(joined, false, '✅ Adesso sei un partecipante!')) this.showSuccessPopup('Adesso sei un partecipante!'); })
                     .catch(error => {
                         this.notifyWriteError('Iscrizione all\'evento', error);
                     });
@@ -3355,7 +3344,7 @@ class BacheaCalendar {
 
         imageSaved
             .then(() => database.ref(`events/${id}`).set(event))
-            .then(() => { this.recordStat('eventsCreated'); this.showSuccessPopup('Evento aggiunto con successo!'); })
+            .then(() => { this.recordStat('eventsCreated'); if (!this.calendarAdd(event, false, '✅ Evento aggiunto!')) this.showSuccessPopup('Evento aggiunto con successo!'); })
             .catch(error => {
                 this.notifyWriteError('Creazione dell\'evento', error);
             });
@@ -3366,7 +3355,9 @@ class BacheaCalendar {
     deleteNote(eventId) {
         if (!eventId) return Promise.resolve();
         const { updates, extra } = this.buildRemovalUpdates(eventId, { trip: this.isTrip(this.events[eventId]) });
-        return database.ref().update(updates).then(() => this.removeOthersReads(extra)).catch(error => {
+        const removed = this.events[eventId];
+        const wasMine = !!(removed && removed.participants && removed.participants[this.userId]);
+        return database.ref().update(updates).then(() => { this.removeOthersReads(extra); if (wasMine) this.calendarRemove(removed); }).catch(error => {
             this.notifyWriteError('Eliminazione dell\'evento', error);
         });
     }
@@ -3841,179 +3832,13 @@ class BacheaCalendar {
         this.render();
     }
 
-    openSelectDayModal() {
-        const modal = document.getElementById('selectDayModal');
-        const today = new Date();
-        const yearSelect = document.getElementById('selectDayYear');
-        const monthSelect = document.getElementById('selectDayMonth');
-        const dayInput = document.getElementById('selectDayDay');
-        const form = document.getElementById('selectDayForm');
-
-        // Popola gli anni (da quello corrente in poi, fino a 10 anni avanti)
-        yearSelect.innerHTML = '';
-        for (let i = 0; i < 10; i++) {
-            const year = today.getFullYear() + i;
-            const option = document.createElement('option');
-            option.value = year;
-            option.textContent = year;
-            yearSelect.appendChild(option);
-        }
-        yearSelect.value = today.getFullYear();
-
-        // Aggiorna i mesi disponibili quando cambia l'anno
-        // Ultimo giorno del mese: da domani si parte dal mese successivo
-        const isLastDayOfMonth = today.getDate() === new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-        const firstMonth = isLastDayOfMonth ? today.getMonth() + 1 : today.getMonth(); // 12 = gennaio dell'anno dopo
-        if (firstMonth > 11) {
-            yearSelect.querySelector(`option[value="${today.getFullYear()}"]`).remove();
-            yearSelect.value = today.getFullYear() + 1;
-        }
-
-        const updateAvailableMonths = () => {
-            const selectedYear = parseInt(yearSelect.value);
-            const currentYear = today.getFullYear();
-            const isCurrentYear = selectedYear === currentYear;
-
-            // Salva il mese selezionato (se esiste)
-            const previousMonth = monthSelect.value;
-
-            // Ripopola i mesi
-            monthSelect.innerHTML = '';
-            const allMonths = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno',
-                             'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
-
-            allMonths.forEach((monthName, monthIndex) => {
-                // Se è l'anno corrente, mostra solo i mesi da quello corrente in poi
-                if (isCurrentYear && monthIndex < firstMonth) {
-                    return; // Salta i mesi passati
-                }
-
-                const option = document.createElement('option');
-                option.value = monthIndex;
-                option.textContent = monthName;
-                monthSelect.appendChild(option);
-            });
-
-            // Preseleziona il mese corrente se disponibile, altrimenti il primo disponibile
-            if (isCurrentYear) {
-                monthSelect.value = firstMonth;
-            } else {
-                monthSelect.value = 0; // Gennaio per anni futuri
-            }
-        };
-
-        // Preseleziona domani (il 1° del mese dopo, se oggi è l'ultimo giorno)
-        dayInput.value = isLastDayOfMonth ? 1 : today.getDate() + 1;
-
-        // Aggiorna i vincoli del giorno quando cambia mese o anno
-        const updateDayConstraints = () => {
-            const selectedYear = parseInt(yearSelect.value);
-            const selectedMonth = parseInt(monthSelect.value);
-            const isCurrentMonth = selectedYear === today.getFullYear() && selectedMonth === today.getMonth();
-            const minDay = isCurrentMonth ? today.getDate() + 1 : 1;
-            const maxDay = new Date(selectedYear, selectedMonth + 1, 0).getDate();
-
-            dayInput.min = minDay;
-            dayInput.max = maxDay;
-            dayInput.placeholder = `${minDay} - ${maxDay}`;
-
-            // Se il giorno attuale è fuori range, aggiorna
-            if (parseInt(dayInput.value) < minDay) {
-                dayInput.value = minDay;
-            } else if (parseInt(dayInput.value) > maxDay) {
-                dayInput.value = maxDay;
-            }
-        };
-
-        // on... invece di addEventListener: a ogni apertura il gestore si sostituisce,
-        // non si aggiunge (prima dopo N aperture +/- spostavano il giorno di N)
-        yearSelect.onchange = () => {
-            updateAvailableMonths();
-            updateDayConstraints();
-        };
-        monthSelect.onchange = updateDayConstraints;
-
-        // Inizializza i mesi disponibili
-        updateAvailableMonths();
-        updateDayConstraints();
-
-        // Gestisci il submit del form
-        form.onsubmit = (e) => {
-            e.preventDefault();
-            const year = parseInt(yearSelect.value);
-            const month = parseInt(monthSelect.value);
-            const day = parseInt(dayInput.value);
-            const errorEl = document.getElementById('selectDayError');
-
-            // Valida il giorno
-            if (!day || day < parseInt(dayInput.min) || day > parseInt(dayInput.max)) {
-                errorEl.textContent = `Giorno non valido. Intervallo: ${dayInput.min} - ${dayInput.max}`;
-                errorEl.style.display = 'block';
-                return;
-            }
-
-            const selectedDate = new Date(year, month, day);
-            this.closeSelectDayModal();
-            this.openModal(selectedDate);
-        };
-
-        // Valida il giorno in tempo reale (input, click su button su/giù, change)
-        const validateDay = () => {
-            const day = parseInt(dayInput.value);
-            const min = parseInt(dayInput.min);
-            const max = parseInt(dayInput.max);
-            const errorEl = document.getElementById('selectDayError');
-
-            if (day < min || day > max) {
-                // Correggi il valore fuori range
-                if (day < min) {
-                    dayInput.value = min;
-                } else if (day > max) {
-                    dayInput.value = max;
-                }
-                errorEl.textContent = `Giorno deve essere tra ${min} e ${max}`;
-                errorEl.style.display = 'block';
-            } else {
-                errorEl.style.display = 'none';
-            }
-        };
-
-        dayInput.oninput = validateDay;
-        dayInput.onchange = validateDay;
-        // Ascolta i click dei button su/giù
-        dayInput.onmouseup = validateDay;
-
-        // Button per incrementare/decrementare il giorno
-        const dayPlusBtn = document.getElementById('selectDayDayPlus');
-        const dayMinusBtn = document.getElementById('selectDayDayMinus');
-
-        dayPlusBtn.onclick = (e) => {
-            e.preventDefault();
-            const current = parseInt(dayInput.value) || parseInt(dayInput.min);
-            const max = parseInt(dayInput.max);
-            if (current < max) {
-                dayInput.value = current + 1;
-                validateDay();
-            }
-        };
-
-        dayMinusBtn.onclick = (e) => {
-            e.preventDefault();
-            const current = parseInt(dayInput.value) || parseInt(dayInput.min);
-            const min = parseInt(dayInput.min);
-            if (current > min) {
-                dayInput.value = current - 1;
-                validateDay();
-            }
-        };
-
-        document.getElementById('selectDayError').style.display = 'none';
-        modal.style.display = 'flex';
-    }
-
-    closeSelectDayModal() {
-        const modal = document.getElementById('selectDayModal');
-        modal.style.display = 'none';
+    // ➕ della Lista (0.8.0): apre subito "Nuovo evento" con la data di domani, che si cambia nel modulo
+    // (prima passava dalla finestra "Scegli il giorno" con giorno, mese e anno, tolta perché doppia)
+    openNewEventFromList() {
+        const tomorrow = new Date();
+        tomorrow.setHours(0, 0, 0, 0);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        this.openModal(tomorrow);
     }
 
     renderList() {
@@ -4051,7 +3876,7 @@ class BacheaCalendar {
 
         // Il tasto "+" non è più in cima alla lista (0.7.2): è il pulsante tondo #addEventFab in basso a destra
         const fab = document.getElementById('addEventFab');
-        if (fab) fab.onclick = () => this.openSelectDayModal();
+        if (fab) fab.onclick = () => this.openNewEventFromList();
 
         // Eventi da fissare, in cima alla lista
         const proposalsSection = document.createElement('div');
@@ -4636,6 +4461,307 @@ class BacheaCalendar {
         if (modal && modal.style.display === 'flex') this.renderNotificationsPanel();
     }
 
+    // ===== 🎨 Personalizza (0.8.0) =====
+    // Scelte di questo dispositivo, in localStorage "bacheca_prefs" = {largeText, dark, accent}. Diventano attributi
+    // di <html> (data-text, data-theme, data-accent) che css/theme.css usa. Lo script in testa a index.html le
+    // applica già prima del disegno: qui servono per i cambi dalla pagina Personalizza
+    getPrefs() {
+        try {
+            return Object.assign({ largeText: false, dark: false, accent: 'viola', calendarAsk: true, calendarApp: 'ask' }, JSON.parse(localStorage.getItem('bacheca_prefs') || '{}'));
+        } catch (e) {
+            return { largeText: false, dark: false, accent: 'viola', calendarAsk: true, calendarApp: 'ask' };
+        }
+    }
+
+    savePrefs(prefs) {
+        try { localStorage.setItem('bacheca_prefs', JSON.stringify(prefs)); } catch (e) { /* niente: vale finché l'app è aperta */ }
+        this.applyPrefs(prefs);
+    }
+
+    applyPrefs(prefs = this.getPrefs()) {
+        const html = document.documentElement;
+        const set = (name, value) => value ? html.setAttribute(name, value) : html.removeAttribute(name);
+        set('data-accent', prefs.accent && prefs.accent !== 'viola' ? prefs.accent : '');
+        set('data-text', prefs.largeText ? 'large' : '');
+        set('data-theme', prefs.dark ? 'dark' : '');
+        // Colore della barra del telefono (Android) e dell'app installata
+        const accent = BacheaCalendar.ACCENTS.find(a => a.id === prefs.accent) || BacheaCalendar.ACCENTS[0];
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', prefs.dark ? '#12131b' : accent.bar);
+        // Le strisce dei viaggi e alcuni disegni misurano il testo: con il testo grande si ridisegna
+        if (this.userId && this.prefsRendered && this.prefsRendered.largeText !== prefs.largeText) this.render();
+        this.prefsRendered = Object.assign({}, prefs);
+    }
+
+    openPersonalize() {
+        this.trackFeature('personalize_open');
+        this.closeMenu();
+        this.renderPersonalize();
+        document.getElementById('personalizeModal').classList.add('active');
+    }
+
+    closePersonalize() {
+        document.getElementById('personalizeModal').classList.remove('active');
+    }
+
+    renderPersonalize() {
+        const prefs = this.getPrefs();
+        document.querySelectorAll('#personalizeModal .pref-switch').forEach(sw => {
+            sw.setAttribute('aria-checked', prefs[sw.dataset.pref] ? 'true' : 'false');
+        });
+        // Calendario: quale app usare (visibile solo se la proposta è accesa)
+        document.getElementById('prefCalendarApps').style.display = prefs.calendarAsk ? '' : 'none';
+        document.querySelectorAll('#prefCalendarApps .pref-chip').forEach(chip => {
+            chip.setAttribute('aria-checked', chip.dataset.app === (prefs.calendarApp || 'ask') ? 'true' : 'false');
+        });
+        const box = document.getElementById('prefColors');
+        // Con il tema scuro c'è solo il nero (già scelto); spegnendolo ricompaiono i colori, con quello scelto prima
+        const colors = prefs.dark ? [BacheaCalendar.DARK_ACCENT] : BacheaCalendar.ACCENTS;
+        const selected = prefs.dark ? BacheaCalendar.DARK_ACCENT.id : prefs.accent;
+        box.innerHTML = colors.map(a => `
+            <button type="button" class="pref-color" role="radio" aria-checked="${a.id === selected}" data-accent="${a.id}"
+                title="${a.name}" aria-label="${a.name}" style="background: linear-gradient(135deg, ${a.colors[0]}, ${a.colors[1]});"></button>`).join('');
+        const current = prefs.dark ? BacheaCalendar.DARK_ACCENT : (BacheaCalendar.ACCENTS.find(a => a.id === prefs.accent) || BacheaCalendar.ACCENTS[0]);
+        document.getElementById('prefColorName').textContent = prefs.dark
+            ? 'Scelto: Nero (con il tema scuro). Spegnendolo torni ai colori'
+            : `Scelto: ${current.name}`;
+    }
+
+    setupPersonalize() {
+        this.applyPrefs();
+        document.getElementById('personalizeBtn').addEventListener('click', () => this.openPersonalize());
+        document.getElementById('personalizeCloseBtn').addEventListener('click', () => this.closePersonalize());
+        const modal = document.getElementById('personalizeModal');
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) return this.closePersonalize();
+            const sw = e.target.closest('.pref-switch');
+            if (sw) {
+                const prefs = this.getPrefs();
+                prefs[sw.dataset.pref] = !prefs[sw.dataset.pref];
+                if (prefs[sw.dataset.pref] && sw.dataset.pref !== 'calendarAsk') this.trackFeature(sw.dataset.pref === 'dark' ? 'pref_dark' : 'pref_large_text');
+                this.savePrefs(prefs);
+                this.renderPersonalize();
+                return;
+            }
+            const chip = e.target.closest('.pref-chip');
+            if (chip) {
+                const prefs = this.getPrefs();
+                prefs.calendarApp = chip.dataset.app;
+                this.savePrefs(prefs);
+                this.renderPersonalize();
+                return;
+            }
+            const color = e.target.closest('.pref-color');
+            if (color) {
+                const prefs = this.getPrefs();
+                if (prefs.dark || prefs.accent === color.dataset.accent) return; // col tema scuro c'è solo il nero
+                prefs.accent = color.dataset.accent;
+                this.trackFeature('pref_accent');
+                this.savePrefs(prefs);
+                this.renderPersonalize();
+            }
+        });
+    }
+
+    // ===== 📅 Aggiungi al calendario (0.8.0) =====
+    // Una pagina web non può scrivere da sola nel calendario del telefono. Quando partecipi (o crei un evento o un
+    // viaggio) la Bacheca propone "📅 Aggiungi al calendario" e tu confermi nel tuo calendario:
+    //  - 📅 Google Calendar: link che apre Google Calendar con l'evento già compilato → "Salva" (telefono e computer;
+    //    l'app Google Calendar per Android non apre i file .ics, per questo c'è il link);
+    //  - 📅 Altro calendario: file .ics (iPhone, Samsung, Outlook…): il telefono lo apre e chiede di aggiungerlo.
+    // Niente account, progetti o permessi: nulla passa da Firebase. Togliere dal calendario si fa a mano: la Bacheca
+    // lo ricorda ("Non posso più", eliminazione) per gli eventi aggiunti da questo dispositivo (localStorage
+    // "bacheca_calendar_added"). Scelte in Personalizza: calendarAsk (proporlo o no), calendarApp (ask/google/ics)
+    getCalendarAdded() {
+        try { return JSON.parse(localStorage.getItem('bacheca_calendar_added') || '[]'); } catch (e) { return []; }
+    }
+
+    setCalendarAdded(id, added) {
+        const list = this.getCalendarAdded().filter(x => x !== id);
+        if (added) list.push(id);
+        try { localStorage.setItem('bacheca_calendar_added', JSON.stringify(list.slice(-200))); } catch (e) { /* niente */ }
+    }
+
+    // Ora "HH:MM" dell'evento (non "00:00", che di solito vuol dire "ora non decisa"); null = tutto il giorno
+    getCalendarTimes(event) {
+        const match = !this.isTrip(event) && /^\s*(\d{1,2})[:.](\d{2})/.exec(event.time || '');
+        if (!match || Number(match[1]) > 23 || (Number(match[1]) === 0 && Number(match[2]) === 0)) return null;
+        const [y, m, d] = event.date.split('-').map(Number);
+        const start = new Date(y, m - 1, d, Number(match[1]), Number(match[2]));
+        return { start, end: new Date(start.getTime() + 2 * 60 * 60 * 1000) }; // durata non nota: 2 ore
+    }
+
+    getCalendarText(event) {
+        const trip = this.isTrip(event);
+        const appUrl = location.origin + location.pathname;
+        return {
+            title: `${trip ? '✈️ ' : ''}${event.title || 'Evento'}`,
+            location: trip ? this.formatTripPlaces(event) : (event.location || ''),
+            details: [
+                event.notes || '',
+                event.link ? `🔗 ${event.link}` : '',
+                trip && event.cost ? `💶 Budget: ${event.cost} € a persona` : '',
+                `📌 Dalla Bacheca: ${appUrl}`
+            ].filter(Boolean).join('\n\n'),
+            url: appUrl
+        };
+    }
+
+    googleCalendarUrl(event) {
+        const text = this.getCalendarText(event);
+        const times = this.getCalendarTimes(event);
+        const local = (dt) => `${this.getDateKey(dt).replace(/-/g, '')}T${String(dt.getHours()).padStart(2, '0')}${String(dt.getMinutes()).padStart(2, '0')}00`;
+        const dates = times
+            ? `${local(times.start)}/${local(times.end)}`
+            : `${event.date.replace(/-/g, '')}/${this.addDaysToKey(this.getEventEndKey(event), 1).replace(/-/g, '')}`;
+        const params = new URLSearchParams({ action: 'TEMPLATE', text: text.title, dates, details: text.details, location: text.location });
+        if (times) params.set('ctz', 'Europe/Rome');
+        return `https://calendar.google.com/calendar/render?${params.toString()}`;
+    }
+
+    buildIcs(event) {
+        const text = this.getCalendarText(event);
+        const times = this.getCalendarTimes(event);
+        const esc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+        const utc = (dt) => dt.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+        const lines = [
+            'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Bacheca//IT', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+            'BEGIN:VEVENT',
+            `UID:${event.id}@bacheca`, // stesso UID: riaggiungendo un evento cambiato, molti calendari lo aggiornano
+            `DTSTAMP:${utc(new Date())}`
+        ];
+        if (times) {
+            lines.push(`DTSTART:${utc(times.start)}`, `DTEND:${utc(times.end)}`);
+        } else {
+            lines.push(`DTSTART;VALUE=DATE:${event.date.replace(/-/g, '')}`,
+                `DTEND;VALUE=DATE:${this.addDaysToKey(this.getEventEndKey(event), 1).replace(/-/g, '')}`);
+        }
+        lines.push(`SUMMARY:${esc(text.title)}`);
+        if (text.location) lines.push(`LOCATION:${esc(text.location)}`);
+        lines.push(`DESCRIPTION:${esc(text.details)}`, `URL:${text.url}`,
+            // Promemoria: 2 ore prima, oppure il giorno prima per gli eventi di tutto il giorno
+            'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(text.title)}`, `TRIGGER:${times ? '-PT2H' : '-P1D'}`, 'END:VALARM',
+            'END:VEVENT', 'END:VCALENDAR');
+        // Righe al massimo di 75 byte, come vuole il formato (le successive iniziano con uno spazio)
+        const fold = (line) => {
+            const bytes = new TextEncoder().encode(line);
+            if (bytes.length <= 75) return line;
+            const out = [];
+            let current = '', size = 0;
+            for (const ch of line) {
+                const n = new TextEncoder().encode(ch).length;
+                if (size + n > (out.length ? 74 : 75)) { out.push(current); current = ''; size = 0; }
+                current += ch; size += n;
+            }
+            out.push(current);
+            return out.join('\r\n ');
+        };
+        return lines.map(fold).join('\r\n') + '\r\n';
+    }
+
+    downloadIcs(event) {
+        const blob = new Blob([this.buildIcs(event)], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${(event.title || 'evento').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'evento'}.ics`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+
+    // Apre il calendario scelto (va chiamata durante un tocco: il browser blocca le finestre aperte senza)
+    addToCalendar(event, app) {
+        if (!event || !event.id || !event.date) return;
+        this.trackFeature(app === 'google' ? 'calendar_google' : 'calendar_ics');
+        if (app === 'google') window.open(this.googleCalendarUrl(event), '_blank', 'noopener');
+        else this.downloadIcs(event);
+        this.setCalendarAdded(event.id, true);
+        this.updateCalendarButton();
+    }
+
+    // Finestra "📅 Aggiungi al calendario": due pulsanti, o uno solo se la scelta è ricordata. auto = proposta dopo
+    // "Voglio partecipare" o la creazione (si può spegnere in Personalizza); dal pulsante dell'evento si apre sempre
+    openCalendarChoice(event, { auto = false, changed = false, done = '' } = {}) {
+        if (!event || !event.id) return false;
+        const prefs = this.getPrefs();
+        if (auto && !prefs.calendarAsk) return false;
+        const modal = document.getElementById('calendarModal');
+        const remembered = prefs.calendarApp === 'google' || prefs.calendarApp === 'ics' ? prefs.calendarApp : null;
+        document.getElementById('calendarModalTitle').textContent = changed ? '📅 Aggiornare il calendario?' : '📅 Aggiungere al calendario?';
+        // Conferma dell'azione appena fatta ("Adesso partecipi!"): una sola finestra invece di due
+        const doneEl = document.getElementById('calendarModalDone');
+        doneEl.textContent = done;
+        doneEl.style.display = done ? '' : 'none';
+        document.getElementById('calendarModalText').textContent = changed
+            ? `"${event.title}" è cambiato. Aggiungi la versione nuova al tuo calendario (e togli quella vecchia, se resta).`
+            : `"${event.title}" · ${this.isTrip(event) ? this.formatTripRange(event) : this.formatDateKey(event.date) + (this.getCalendarTimes(event) ? ` · ${event.time}` : '')}`;
+        document.getElementById('calendarGoogleBtn').style.display = remembered === 'ics' ? 'none' : '';
+        document.getElementById('calendarIcsBtn').style.display = remembered === 'google' ? 'none' : '';
+        document.getElementById('calendarRememberRow').style.display = remembered ? 'none' : '';
+        document.getElementById('calendarRemember').checked = false;
+        this.calendarEvent = event;
+        modal.style.display = 'flex';
+        return true;
+    }
+
+    closeCalendarChoice() {
+        document.getElementById('calendarModal').style.display = 'none';
+        this.calendarEvent = null;
+    }
+
+    setupCalendarChoice() {
+        const modal = document.getElementById('calendarModal');
+        const choose = (app) => {
+            const event = this.calendarEvent;
+            if (document.getElementById('calendarRemember').checked) {
+                const prefs = this.getPrefs();
+                prefs.calendarApp = app;
+                this.savePrefs(prefs);
+            }
+            this.closeCalendarChoice();
+            this.addToCalendar(event, app);
+        };
+        document.getElementById('calendarGoogleBtn').addEventListener('click', () => choose('google'));
+        document.getElementById('calendarIcsBtn').addEventListener('click', () => choose('ics'));
+        document.getElementById('calendarLaterBtn').addEventListener('click', () => this.closeCalendarChoice());
+        modal.addEventListener('click', (e) => { if (e.target === modal) this.closeCalendarChoice(); });
+        document.getElementById('editCalendarBtn').addEventListener('click', () => {
+            const event = this.getEditingEvent();
+            if (event) this.openCalendarChoice(event);
+        });
+    }
+
+    // Dopo "Voglio partecipare", la creazione o "Fissa": proposta (se accesa in Personalizza)
+    // Ritorna true se ha aperto la finestra (allora il messaggio "fatto" è già dentro: niente secondo popup)
+    calendarAdd(event, update = false, done = '') {
+        if (!event || !event.id) return false;
+        if (update) {
+            // Cambiati data, ora, titolo o luogo di un evento che avevo aggiunto da qui: proposta di aggiornarlo
+            return this.getCalendarAdded().includes(event.id) ? this.openCalendarChoice(event, { auto: true, changed: true }) : false;
+        }
+        return this.openCalendarChoice(event, { auto: true, done });
+    }
+
+    // Dopo "Non posso più" o l'eliminazione: se l'avevo aggiunto da qui, promemoria per toglierlo (va fatto a mano)
+    calendarRemove(event) {
+        if (!event || !event.id || !this.getCalendarAdded().includes(event.id)) return;
+        this.setCalendarAdded(event.id, false);
+        this.showSuccessPopup(`📅 Ricordati di togliere "${event.title}" dal tuo calendario: la Bacheca non può farlo da sola.`);
+    }
+
+    // Il pulsante "📅 Aggiungi al calendario" nell'evento: solo per chi partecipa
+    updateCalendarButton() {
+        const btn = document.getElementById('editCalendarBtn');
+        if (!btn) return;
+        const event = this.getEditingEvent();
+        const todayKey = this.getDateKey(new Date());
+        const show = !!event && (this.editParticipantsList || []).includes(this.userId) && this.getEventEndKey(event) >= todayKey;
+        btn.style.display = show ? '' : 'none';
+        btn.textContent = event && this.getCalendarAdded().includes(event.id) ? '📅 Aggiungi di nuovo al calendario' : '📅 Aggiungi al mio calendario';
+    }
+
     openNotificationsPanel() {
         this.trackFeature('notifications_open');
         const menuDropdown = document.getElementById('menuDropdown');
@@ -4667,17 +4793,17 @@ class BacheaCalendar {
         const row = (item, text, sub, unread) => `
             <button type="button" class="notification-row" data-event-id="${this.escapeHtml(item.eventId || '')}" data-proposal-id="${this.escapeHtml(item.proposalId || '')}"
                 style="width: 100%; text-align: left; display: block; padding: 10px 12px; margin-bottom: 6px; border-radius: 8px; cursor: pointer;
-                       border: 1px solid ${unread ? '#667eea' : '#eee'}; background: ${unread ? '#eef0fd' : '#fff'}; color: #333;">
+                       border: 1px solid ${unread ? 'var(--accent)' : '#eee'}; background: ${unread ? '#eef0fd' : '#fff'}; color: #333;">
                 <div style="font-weight: 600; font-size: 0.95rem;">${this.escapeHtml(text)}</div>
                 ${sub ? `<div style="font-size: 0.85rem; color: #666; margin-top: 2px;">${this.escapeHtml(sub)}</div>` : ''}
             </button>`;
 
         let html = '';
         if (chats.length > 0) {
-            html += '<div style="font-weight: 600; color: #667eea; margin: 4px 0 8px;">💬 Messaggi da leggere</div>';
+            html += '<div style="font-weight: 600; color: var(--accent); margin: 4px 0 8px;">💬 Messaggi da leggere</div>';
             html += chats.map(chat => row(chat, `${chat.title}`, `${chat.count} ${chat.count === 1 ? 'messaggio nuovo' : 'messaggi nuovi'}`, true)).join('');
         }
-        html += '<div style="font-weight: 600; color: #667eea; margin: 12px 0 8px;">🔔 Novità</div>';
+        html += '<div style="font-weight: 600; color: var(--accent); margin: 12px 0 8px;">🔔 Novità</div>';
         html += list.length === 0
             ? '<div style="color: #999; text-align: center; padding: 16px;">Nessuna novità per ora</div>'
             : list.map(n => row(n, n.title, [n.body, timeAgo(n.at)].filter(Boolean).join(' · '), !n.read)).join('');
@@ -5094,8 +5220,8 @@ class BacheaCalendar {
     // Con un popup aperto la rotellina (o il dito) non deve far scorrere la pagina sotto.
     // Un osservatore guarda quando un popup compare o sparisce e blocca/sblocca lo scorrimento della pagina.
     setupScrollLock() {
-        const ids = ['authModal', 'namePromptModal', 'passwordModal', 'modal', 'settingsModal', 'infoModal', 'gifModal',
-            'selectDayModal', 'proposalModal', 'editModal', 'customPopup', 'confirmModal', 'notificationsModal',
+        const ids = ['authModal', 'namePromptModal', 'passwordModal', 'modal', 'settingsModal', 'personalizeModal', 'calendarModal', 'infoModal', 'gifModal',
+            'proposalModal', 'editModal', 'customPopup', 'confirmModal', 'notificationsModal',
             'adminModal', 'avatarModal', 'userProfileModal', 'cropperModal', 'videoModal', 'pendingModal', 'dayModal'];
         const overlays = ids.map(id => document.getElementById(id)).filter(Boolean);
         let scheduled = false;
@@ -5424,6 +5550,9 @@ class BacheaCalendar {
             ['Da fissare', [['proposal_new', '🗳️ Apre "Evento senza data"'], ['trip_proposal_new', '✈️ Apre "Viaggio senza data"'],
                 ['proposal_open', '🗳️ Apre una proposta'], ['proposal_vote', '👍 Vota una data o un periodo'], ['proposal_date', '➕ Propone una data o un periodo'],
                 ['proposal_fix', '📅 Fissa'], ['proposal_chat', '💬 Apre la chat di una proposta']]],
+            ['Personalizza', [['personalize_open', '🎨 Apre Personalizza'], ['pref_large_text', '🔠 Accende il testo grande'],
+                ['pref_dark', '🌙 Accende il tema scuro'], ['pref_accent', '🎨 Cambia il colore principale'],
+                ['calendar_google', '📅 Aggiunge un evento a Google Calendar'], ['calendar_ics', '📅 Aggiunge un evento a un altro calendario']]],
             ['Altro', [['notifications_open', '🔔 Apre la campanella'], ['phone_notifications', '📲 Attiva le notifiche del telefono'],
                 ['avatar_say', '🧍 Fa parlare il suo omino'], ['profile_open', '👤 Apre Utente'], ['manual_open', '📖 Apre Modo d\'uso'],
                 ['news_open', '📰 Apre News'], ['guide_registration', '❓ Guida della registrazione'], ['guide_open', 'ℹ️ Apre la guida all\'uso'],
@@ -5628,7 +5757,7 @@ class BacheaCalendar {
             const orphans = this.getOrphanReport();
             const cleanupHeader = orphans.total ? `
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#e3f2fd; border:1px solid #90caf9; border-radius:8px; padding:8px 10px; margin-bottom:10px;">
-                    <span style="font-size:0.85rem;">🧹 <b>${orphans.total}</b> ${orphans.total === 1 ? 'dato rimasto' : 'dati rimasti'} di utenti che non ci sono più<br><span style="color:#555;">${esc(orphans.summary)}</span></span>
+                    <span style="font-size:0.85rem;">🧹 <b>${orphans.total}</b> ${orphans.total === 1 ? 'dato rimasto che non serve' : 'dati rimasti che non servono'} più<br><span style="color:#555;">${esc(orphans.summary)}</span></span>
                     <button type="button" class="admin-action" data-action="cleanup" data-uid="" style="background:#1565c0;">🧹 Pulisci</button>
                 </div>` : '';
             const pendingHeader = cleanupHeader + (pendingCount ? `
@@ -5715,7 +5844,7 @@ class BacheaCalendar {
                 ${top('messagesSent', '💬 Chi scrive di più in chat')}
                 ${top('opens', '📲 Chi apre di più l\'app')}
                 <h4>👥 Eventi più partecipati</h4>
-                ${byParticipants.map(e => bar(e.t, e.n, byParticipants[0].n, '#667eea')).join('') || '<p style="color:#888">Nessuna iscrizione</p>'}
+                ${byParticipants.map(e => bar(e.t, e.n, byParticipants[0].n, 'var(--accent)')).join('') || '<p style="color:#888">Nessuna iscrizione</p>'}
                 <h4>🎨 Categorie più usate</h4>
                 ${catSorted.map(([c, n]) => bar(catNames[c] || c, n, catMax, '#ffb74d')).join('') || '<p style="color:#888">Nessun evento</p>'}
                 ${this.renderFeatureUsage(list)}
@@ -5982,6 +6111,14 @@ class BacheaCalendar {
         Object.entries(data.names || {}).forEach(([key, uid]) => {
             if (!known(uid)) { uids.add(`names/${key}`); count('nomi prenotati'); }
         });
+        // Letture di utenti che ci sono, ma di eventi/proposte che non esistono più (cancellati prima della 0.7.2):
+        // le toglie anche la pulizia di quell'utente, ma solo quando riapre l'app
+        Object.entries(data.chatReadStatus || {}).forEach(([uid, reads]) => {
+            if (!known(uid)) return;
+            Object.keys(reads || {}).forEach(id => {
+                if (!(this.events || {})[id] && !(this.proposals || {})[id]) { uids.add(`chatReadStatus/${uid}/${id}`); count('letture di chat finite'); }
+            });
+        });
         const content = {};
         Object.values(this.events || {}).forEach(event => {
             if (!event || !event.id) return;
@@ -6013,7 +6150,7 @@ class BacheaCalendar {
         const report = this.getOrphanReport();
         if (!report.total) return;
         const ok = await this.showConfirmDialog(
-            `Togliere i dati rimasti di utenti che non ci sono più?\n${report.summary}\n\n` +
+            `Togliere i dati rimasti che non servono più (di utenti cancellati o di eventi che non ci sono più)?\n${report.summary}\n\n` +
             `Eventi, viaggi e proposte senza creatore passano a te. Non si può annullare.`, '🧹 Pulisci', '#1565c0');
         if (!ok) return;
         const main = {};
@@ -6043,7 +6180,7 @@ class BacheaCalendar {
             const event = this.getEditingEvent();
             const newCreator = e.target.value;
             if (!event || !this.isAdmin || !newCreator || newCreator === event.creatorId) return;
-            const ok = await this.showConfirmDialog(`Passare l'evento "${event.title}" a ${this.getParticipantName(newCreator)}? Da quel momento potrà modificarlo solo lui (e l'amministratore).`, 'Passa', '#667eea');
+            const ok = await this.showConfirmDialog(`Passare l'evento "${event.title}" a ${this.getParticipantName(newCreator)}? Da quel momento potrà modificarlo solo lui (e l'amministratore).`, 'Passa', 'var(--accent)');
             if (!ok) { e.target.value = event.creatorId || ''; return; }
             database.ref(`events/${event.id}`).update({ creatorId: newCreator })
                 .then(() => this.showToast('Creatore cambiato', 'info'))
@@ -6167,7 +6304,13 @@ class BacheaCalendar {
             const endAt = this.expectedEndAt(merged);
             if (endAt) fields = Object.assign({}, fields, { endAt });
         }
-        return database.ref(`events/${eventId}`).update(fields).catch(error => {
+        const before = this.events[eventId];
+        const calendarFields = ['date', 'endDate', 'time', 'title', 'location', 'notes', 'origin', 'destination', 'link'];
+        const touchesCalendar = fields && calendarFields.some(f => f in fields)
+            && before && before.participants && before.participants[this.userId];
+        return database.ref(`events/${eventId}`).update(fields).then(() => {
+            if (touchesCalendar) this.calendarAdd(Object.assign({}, before, fields), true); // aggiorna il mio calendario
+        }).catch(error => {
             this.notifyWriteError('Salvataggio dell\'evento', error);
         });
     }
@@ -6782,7 +6925,7 @@ class BacheaCalendar {
                 separatorEl.style.cssText = `
                     width: 100%;
                     height: 2px;
-                    background: linear-gradient(to right, transparent, #667eea, transparent);
+                    background: linear-gradient(to right, transparent, var(--accent), transparent);
                     margin: 12px 0;
                     position: relative;
                 `;
@@ -6790,7 +6933,7 @@ class BacheaCalendar {
                 labelEl.style.cssText = `
                     text-align: center;
                     font-size: 0.75rem;
-                    color: #667eea;
+                    color: var(--accent);
                     margin-top: -10px;
                     margin-bottom: 12px;
                 `;
@@ -7259,7 +7402,7 @@ class BacheaCalendar {
         const newBtn = document.createElement('button');
         newBtn.type = 'button';
         newBtn.className = 'ps-new';
-        newBtn.style.background = '#667eea';
+        newBtn.style.background = 'var(--accent)';
         // Scritta lunga (PC) e corta (telefono): la sceglie il CSS, così vale anche se lo schermo cambia dopo il disegno
         newBtn.innerHTML = '➕ Evento<span class="ps-long"> senza data</span>';
         newBtn.title = 'Evento senza data';
@@ -7426,7 +7569,7 @@ class BacheaCalendar {
         document.querySelectorAll('.proposal-tab').forEach(tab => {
             const active = tab.dataset.pane === paneId;
             tab.style.background = active ? 'rgba(255, 255, 255, 0.95)' : 'rgba(255, 255, 255, 0.4)';
-            tab.style.color = active ? '#667eea' : '#333';
+            tab.style.color = active ? 'var(--accent)' : '#333';
         });
 
         if (paneId === 'proposalChatPane') {
@@ -7811,7 +7954,7 @@ class BacheaCalendar {
             } else {
                 const voteBtn = document.createElement('button');
                 voteBtn.type = 'button';
-                voteBtn.style.cssText = `flex: 1; padding: 8px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; ${mine ? 'background: #e8f5e9; color: #2e7d32;' : 'background: #667eea; color: white;'}`;
+                voteBtn.style.cssText = `flex: 1; padding: 8px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; ${mine ? 'background: #e8f5e9; color: #2e7d32;' : 'background: var(--accent); color: white;'}`;
                 voteBtn.textContent = mine ? '✓ Ci sono (togli)' : '👍 Ci sono';
                 voteBtn.addEventListener('click', () => this.toggleProposalVote(option.key, mine));
                 actions.appendChild(voteBtn);
@@ -7958,9 +8101,11 @@ class BacheaCalendar {
 
             // 3. La proposta non serve più
             await proposalRef.remove();
-            this.showSuccessPopup(tripProposal
+            const fixedMsg = tripProposal
                 ? `Periodo fissato! Il viaggio è nel calendario: ${this.formatProposalOption(optionKey).toLowerCase()}.`
-                : `Data fissata! L'evento è nel calendario per ${this.formatProposalOption(optionKey)}.`);
+                : `Data fissata! L'evento è nel calendario per ${this.formatProposalOption(optionKey)}.`;
+            // Ho votato la data fissata, quindi partecipo: una sola finestra con la proposta del calendario del telefono
+            if (!(participants[this.userId] && this.calendarAdd(event, false, `✅ ${fixedMsg}`))) this.showSuccessPopup(fixedMsg);
         } catch (error) {
             this.notifyWriteError('Fissare la data', error);
             proposalRef.child('fixedDate').remove().catch(() => {});
@@ -8158,6 +8303,17 @@ BacheaCalendar.TRIP_IMAGE = 'immagini/viaggio.svg'; // copertina fissa dei viagg
 // Pulizia giornaliera (0.7.2): uguali ai limiti delle regole (presence e bubbles in firebase/database.rules.json)
 BacheaCalendar.PRESENCE_DEAD_MS = 60 * 60 * 1000;      // presenza senza battito da 1 ora = morta
 BacheaCalendar.BUBBLE_DEAD_MS = 24 * 60 * 60 * 1000;   // nuvoletta più vecchia di 1 giorno
+// 🎨 Colori principali (0.8.0): stessi valori di css/theme.css (data-accent); bar = colore della barra del telefono
+BacheaCalendar.ACCENTS = [
+    { id: 'viola', name: 'Viola', colors: ['#667eea', '#764ba2'], bar: '#6a5acd' },
+    { id: 'blu', name: 'Blu', colors: ['#3b82f6', '#1e3a8a'], bar: '#2563eb' },
+    { id: 'verde', name: 'Verde', colors: ['#26a69a', '#2e7d32'], bar: '#2e7d6f' },
+    { id: 'arancio', name: 'Arancio', colors: ['#fb8c00', '#d84315'], bar: '#ef6c00' },
+    { id: 'rosa', name: 'Rosa', colors: ['#ec407a', '#8e24aa'], bar: '#c2185b' },
+    { id: 'notte', name: 'Notte', colors: ['#546e7a', '#263238'], bar: '#37474f' }
+];
+// Con il tema scuro il colore principale è solo il nero (css/theme.css, html[data-theme="dark"])
+BacheaCalendar.DARK_ACCENT = { id: 'nero', name: 'Nero', colors: ['#3d4157', '#0b0c10'], bar: '#12131b' };
 
 // Inizializza il calendario
 let bacheaInstance = null;

@@ -15,6 +15,20 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="stylesheet" href="css/style-desktop.css" media="(min-width: 769px)">
     <link rel="stylesheet" href="css/style-mobile.css" media="(max-width: 768px)">
+    <link rel="stylesheet" href="css/theme.css">
+    <script>
+        // 🎨 Personalizza (0.8.0): le scelte salvate sul telefono si applicano prima che la pagina si disegni
+        // (niente lampo di tema chiaro). Stessa logica di applyPrefs() in script.js
+        (function () {
+            try {
+                var p = JSON.parse(localStorage.getItem('bacheca_prefs') || '{}');
+                var h = document.documentElement;
+                if (p.accent && p.accent !== 'viola') h.setAttribute('data-accent', p.accent);
+                if (p.largeText) h.setAttribute('data-text', 'large');
+                if (p.dark) h.setAttribute('data-theme', 'dark');
+            } catch (e) { /* senza localStorage: tema normale */ }
+        })();
+    </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
@@ -36,7 +50,7 @@
     </div>
 
     <!-- Loading Spinner -->
-    <div id="loadingScreen" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; z-index: 9999;">
+    <div id="loadingScreen" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%); display: flex; align-items: center; justify-content: center; z-index: 9999;">
         <div style="text-align: center; color: white;">
             <div style="font-size: 3rem; margin-bottom: 20px;">📅</div>
             <div style="font-size: 1.2rem; font-weight: bold; margin-bottom: 20px;">Caricamento in corso...</div>
@@ -68,6 +82,7 @@
                     <div id="menuDropdown" style="display: none; position: absolute; top: 100%; right: 0; background: white; border-radius: 8px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); min-width: 200px; z-index: 1000; margin-top: 5px;">
                         <button id="userProfileBtn" style="width: 100%; padding: 12px 16px; border: none; background: none; text-align: left; cursor: pointer; font-size: 0.95rem; color: #2196f3; font-weight: 600; border-bottom: 1px solid #eee; transition: background 0.2s;">👤 Utente</button>
                         <button id="avatarBtn" style="width: 100%; padding: 12px 16px; border: none; background: none; text-align: left; cursor: pointer; font-size: 0.95rem; color: #333; border-bottom: 1px solid #eee; transition: background 0.2s;">🧍 Omino</button>
+                        <button id="personalizeBtn" style="width: 100%; padding: 12px 16px; border: none; background: none; text-align: left; cursor: pointer; font-size: 0.95rem; color: #333; border-bottom: 1px solid #eee; transition: background 0.2s;">🎨 Personalizza</button>
                         <button id="guideBtn" style="width: 100%; padding: 12px 16px; border: none; background: none; text-align: left; cursor: pointer; font-size: 0.95rem; color: #333; border-bottom: 1px solid #eee; transition: background 0.2s;">📖 Modo d'uso</button>
                         <button id="infoBtn" style="width: 100%; padding: 12px 16px; border: none; background: none; text-align: left; cursor: pointer; font-size: 0.95rem; color: #333; border-bottom: 1px solid #eee; transition: background 0.2s;">ℹ️ Info</button>
                         <button id="newsBtn" style="width: 100%; padding: 12px 16px; border: none; background: none; text-align: left; cursor: pointer; font-size: 0.95rem; color: #333; border-bottom: 1px solid #eee; transition: background 0.2s;">📰 News</button>
@@ -145,11 +160,11 @@
     <style>
         #authModal .auth-tabs { display: flex; border-bottom: 2px solid #eee; margin: 0 30px; }
         #authModal .auth-tab { flex: 1; padding: 12px; border: none; background: rgba(255, 255, 255, 0.55); cursor: pointer; font-size: 1rem; font-weight: 600; color: #444; border-radius: 8px 8px 0 0; border-bottom: 3px solid transparent; margin-bottom: -2px; }
-        #authModal .auth-tab.active { background: #fff; color: #667eea; border-bottom-color: #667eea; }
+        #authModal .auth-tab.active { background: #fff; color: var(--accent); border-bottom-color: var(--accent); }
         .auth-form .form-group { margin-bottom: 14px; }
         .auth-form label { display: block; margin-bottom: 6px; font-weight: 500; }
         .auth-form input { width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 1rem; box-sizing: border-box; }
-        .auth-form input:focus { outline: none; border-color: #667eea; }
+        .auth-form input:focus { outline: none; border-color: var(--accent); }
         .auth-form .hint { font-size: 0.8rem; color: #888; margin: 4px 0 0 0; }
         .auth-form .hint.hint-ok { color: #2e7d32; }
         .auth-form .hint.hint-error { color: #c62828; }
@@ -175,7 +190,7 @@
                     <input type="password" id="loginPassword" autocomplete="current-password">
                 </div>
                 <div class="modal-buttons">
-                    <button type="submit" class="btn-save" style="background: #667eea !important;">Accedi</button>
+                    <button type="submit" class="btn-save" style="background: var(--accent) !important;">Accedi</button>
                 </div>
                 <p class="hint" style="text-align: center; margin-top: 14px;">Password dimenticata? Chiedi all'amministratore di reimpostarla.</p>
             </form>
@@ -269,7 +284,7 @@
         /* Barra filtri (0.7.1) */
         .filter-bar { background: #fff; color: #333; border-radius: 12px; padding: 8px 10px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.12); }
         #filterBar .filter-bar-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-        #filterBar .filter-toggle { flex: 0 0 auto; padding: 8px 12px; border: none; border-radius: 8px; background: #667eea; color: #fff; font-weight: 700; font-size: 0.92rem; cursor: pointer; white-space: nowrap; }
+        #filterBar .filter-toggle { flex: 0 0 auto; padding: 8px 12px; border: none; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 700; font-size: 0.92rem; cursor: pointer; white-space: nowrap; }
         #filterBar .filter-toggle[aria-expanded="true"] { background: #4a3aa8; }
         #filterBar .filter-count { display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 5px; border-radius: 9px; background: #fff; color: #4a3aa8; font-size: 0.78rem; line-height: 18px; text-align: center; }
         #filterBar .filter-count:empty { display: none; }
@@ -283,7 +298,7 @@
         #filterBar .filter-hint { font-weight: 400; text-transform: none; color: #999; letter-spacing: 0; }
         #filterBar .filter-options { display: flex; flex-wrap: wrap; gap: 6px; }
         #filterBar .filter-opt { padding: 7px 12px; border: 2px solid #c5cbf5; border-radius: 18px; background: #fff; color: #4a3aa8; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
-        #filterBar .filter-opt.active { background: #667eea; border-color: #667eea; color: #fff; }
+        #filterBar .filter-opt.active { background: var(--accent); border-color: var(--accent); color: #fff; }
         #filterBar .filter-cat { padding: 6px 12px; border: 2px solid transparent; border-radius: 18px; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
         #filterBar .filter-cat.off { background: #f1f1f1 !important; color: #999 !important; border: 2px dashed #ccc; text-decoration: line-through; }
         #filterBar .filter-panel-buttons { display: flex; gap: 8px; margin-top: 12px; }
@@ -292,10 +307,10 @@
         #filterBar .filter-panel-close { background: #eee; color: #333; }
         /* Da fissare a striscia (0.7.2): le proposte sono schede piccole su una riga che scorre di lato,
            così il riquadro ha sempre la stessa altezza e non spinge in basso calendario e lista */
-        .proposals-box { background: #f3f0ff; border: 2px dashed #667eea; border-radius: 12px; padding: 8px 10px; }
+        .proposals-box { background: #f3f0ff; border: 2px dashed var(--accent); border-radius: 12px; padding: 8px 10px; }
         /* Se titolo e pulsanti non stanno su una riga, i pulsanti vanno sotto (allineati a destra) invece di uscire dal riquadro */
         .proposals-box .ps-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 8px; }
-        .proposals-box .ps-title { color: #667eea; font-weight: 700; white-space: nowrap; }
+        .proposals-box .ps-title { color: var(--accent); font-weight: 700; white-space: nowrap; }
         .proposals-box .ps-buttons { display: flex; gap: 6px; margin-left: auto; max-width: 100%; }
         .proposals-box .ps-new { padding: 6px 10px; border: none; border-radius: 6px; color: #fff; font-weight: 600; font-size: 0.85rem; cursor: pointer; white-space: nowrap; }
         .proposals-box .ps-strip { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; padding: 9px 2px 6px; margin-top: 2px; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
@@ -320,9 +335,11 @@
         @media (max-width: 768px) {
             .proposals-box .ps-new { padding: 6px 8px; font-size: 0.78rem; }
             .proposals-box .ps-long { display: none; } /* sul telefono "➕ Evento" e "✈️ Viaggio" */
+            .proposals-box .ps-title { font-size: 0.9rem; } /* così titolo e pulsanti stanno su una riga anche a 375 px */
+            .proposals-box .ps-buttons { gap: 4px; }
             .proposals-box .ps-card { flex-basis: 150px; }
         }
-        #eventsList .empty-list-reset { display: block; margin: 10px auto 0; padding: 8px 16px; border: none; border-radius: 8px; background: #667eea; color: #fff; font-weight: 600; cursor: pointer; }
+        #eventsList .empty-list-reset { display: block; margin: 10px auto 0; padding: 8px 16px; border: none; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
         /* Interruttore Calendario / Lista sotto 🔔 ⚙️ e Installa app */
         .view-switch { display: inline-flex; align-items: center; gap: 8px; color: white; font-weight: 600; font-size: 0.9rem; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
         .view-switch:focus-visible { outline: 2px solid white; outline-offset: 4px; border-radius: 6px; }
@@ -335,13 +352,13 @@
             header > div:last-child { flex-wrap: wrap !important; }
             header > div:last-child > #viewSwitch { width: 100%; justify-content: center; margin-top: 4px; }
         }
-        .view-choice-btn { flex: 1; padding: 10px; border: 2px solid #667eea; background: white; color: #667eea; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.95rem; }
-        .view-choice-btn.active { background: #667eea; color: white; }
+        .view-choice-btn { flex: 1; padding: 10px; border: 2px solid var(--accent); background: white; color: var(--accent); border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.95rem; }
+        .view-choice-btn.active { background: var(--accent); color: white; }
         /* Info: rilasci precedenti apribili */
         .release-old { margin-top: 12px; border-top: 1px solid #eee; padding-top: 8px; }
         .release-old.release-latest { margin-top: 0; border-top: none; padding-top: 0; }
         .release-latest summary { font-size: 1.05rem; }
-        .release-old summary { cursor: pointer; font-weight: 600; color: #667eea; list-style: none; }
+        .release-old summary { cursor: pointer; font-weight: 600; color: var(--accent); list-style: none; }
         .release-old summary::-webkit-details-marker { display: none; }
         .release-old summary::before { content: '▸ '; }
         .release-old[open] summary::before { content: '▾ '; }
@@ -349,11 +366,11 @@
         /* Amministrazione (0.5.0) */
         .announcement-banner { display: none; background: #fff3cd; color: #5d4500; border-bottom: 2px solid #ffb300; padding: 8px 14px; text-align: center; font-weight: 600; font-size: 0.95rem; white-space: pre-wrap; }
         .admin-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
-        .admin-tab { flex: 1 1 0; min-width: 0; padding: 8px 4px; border: 2px solid #667eea; background: white; color: #667eea; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .admin-tab { flex: 1 1 0; min-width: 0; padding: 8px 4px; border: 2px solid var(--accent); background: white; color: var(--accent); border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         @media (max-width: 480px) { .admin-tabs { flex-wrap: wrap; gap: 6px; } .admin-tab { flex: 1 1 40%; font-size: 0.85rem; padding: 7px 4px; } }
-        .admin-tab.active { background: #667eea; color: white; }
+        .admin-tab.active { background: var(--accent); color: white; }
         .admin-user { background: #f7f7fb; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
-        .admin-action { padding: 6px 10px; border: none; border-radius: 6px; background: #667eea; color: white; cursor: pointer; font-size: 0.85rem; }
+        .admin-action { padding: 6px 10px; border: none; border-radius: 6px; background: var(--accent); color: white; cursor: pointer; font-size: 0.85rem; }
         /* Numeri di un utente (pagina Amministrazione → Utenti): griglia di riquadri */
         .user-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 6px 0; }
         .user-stats div { background: #fff; border: 1px solid #eee; border-radius: 6px; padding: 4px 2px; text-align: center; min-width: 0; }
@@ -363,7 +380,7 @@
         .feat-details { font-size: 0.8rem; color: #444; margin: 2px 0 6px; }
         .feat-details summary { cursor: pointer; display: flex; align-items: center; gap: 8px; list-style: none; }
         .feat-details summary::-webkit-details-marker { display: none; }
-        .feat-details summary::before { content: '▸'; color: #667eea; }
+        .feat-details summary::before { content: '▸'; color: var(--accent); }
         .feat-details[open] summary::before { content: '▾'; }
         .feat-bar { flex: 1; max-width: 120px; height: 6px; background: #eee; border-radius: 3px; overflow: hidden; }
         .feat-bar i { display: block; height: 100%; background: #66bb6a; }
@@ -378,7 +395,7 @@
         .feat-chip.off { background: #fafafa; color: #9e9e9e; border: 1px dashed #ccc; }
         .admin-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 8px; }
         .admin-cards div { background: #f7f7fb; border-radius: 8px; padding: 8px; text-align: center; }
-        .admin-cards b { display: block; font-size: 1.4rem; color: #667eea; }
+        .admin-cards b { display: block; font-size: 1.4rem; color: var(--accent); }
         .admin-cards span { font-size: 0.75rem; color: #666; }
         #adminContent h4 { margin: 14px 0 6px; color: #333; }
         .toast { pointer-events: auto; cursor: pointer; padding: 10px 14px; border-radius: 10px; font-size: 0.9rem; line-height: 1.35; color: #fff; background: #333; box-shadow: 0 4px 14px rgba(0,0,0,0.25); border-left: 5px solid #ff9800; animation: toast-in 0.2s ease-out; }
@@ -441,7 +458,7 @@
 
     <div class="modal event-form-modal" id="modal">
         <div class="modal-content">
-            <div id="eventCoverContainerAdd" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); background-size: cover; background-position: center; margin: 0; padding: 16px 20px; min-height: 120px; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; border-radius: 16px 16px 0 0; overflow: hidden; box-sizing: border-box;">
+            <div id="eventCoverContainerAdd" style="background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%); background-size: cover; background-position: center; margin: 0; padding: 16px 20px; min-height: 120px; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; border-radius: 16px 16px 0 0; overflow: hidden; box-sizing: border-box;">
                 <div class="modal-header" style="color: white; text-shadow: 0 2px 4px rgba(0,0,0,0.3);">
                     <button type="button" id="addImageToggleBtn" class="cover-toggle-btn" title="Aggiungi un'immagine">✏️ Nuovo evento</button>
                 </div>
@@ -613,6 +630,54 @@
         </div>
     </div>
 
+    <!-- 🎨 Personalizza (0.8.0): scelte che restano su questo telefono (localStorage), una per riga con l'interruttore -->
+    <div class="settings-modal" id="personalizeModal">
+        <div class="settings-content">
+            <div class="settings-header">🎨 Personalizza</div>
+            <p class="settings-subtitle">Le scelte valgono solo su questo dispositivo</p>
+            <div class="pref-row">
+                <div class="pref-text"><b>🔠 Testo grande</b><span>Scritte più grandi in tutta la Bacheca</span></div>
+                <button type="button" class="pref-switch" role="switch" aria-checked="false" data-pref="largeText" aria-label="Testo grande"></button>
+            </div>
+            <div class="pref-row">
+                <div class="pref-text"><b>🌙 Tema scuro</b><span>Sfondi scuri, più riposante per gli occhi</span></div>
+                <button type="button" class="pref-switch" role="switch" aria-checked="false" data-pref="dark" aria-label="Tema scuro"></button>
+            </div>
+            <div class="pref-row" style="display: block;">
+                <div class="pref-text"><b>🎨 Colore principale</b><span>Il colore di sfondo, dei pulsanti e dei titoli</span></div>
+                <div class="pref-colors" id="prefColors" role="radiogroup" aria-label="Colore principale"></div>
+                <div class="pref-color-name" id="prefColorName"></div>
+            </div>
+            <div class="pref-row" style="display: block;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                    <div class="pref-text"><b>📅 Proponi il calendario</b><span>Quando partecipi, ti chiede se aggiungere l'evento al tuo calendario</span></div>
+                    <button type="button" class="pref-switch" role="switch" aria-checked="true" data-pref="calendarAsk" aria-label="Proponi il calendario"></button>
+                </div>
+                <div id="prefCalendarApps" class="pref-chips" role="radiogroup" aria-label="Quale calendario">
+                    <button type="button" class="pref-chip" role="radio" data-app="ask">Chiedi ogni volta</button>
+                    <button type="button" class="pref-chip" role="radio" data-app="google">Google Calendar</button>
+                    <button type="button" class="pref-chip" role="radio" data-app="ics">Altro calendario</button>
+                </div>
+            </div>
+            <button type="button" id="personalizeCloseBtn" style="width: 100%; margin-top: 12px; padding: 12px; border: none; border-radius: 8px; background: #eee; color: #333; font-weight: 600; cursor: pointer;">Chiudi</button>
+        </div>
+    </div>
+
+    <!-- 📅 Aggiungi al calendario (0.8.0): Google Calendar (link) o altro calendario (file .ics) -->
+    <div id="calendarModal" style="display: none; position: fixed; inset: 0; z-index: 10040; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; padding: 16px;">
+        <div class="settings-content" style="max-width: 380px; width: 100%;">
+            <div id="calendarModalDone" style="display: none; background: #e8f5e9; color: #2e7d32; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; font-weight: 600; font-size: 0.9rem;"></div>
+            <div class="settings-header" id="calendarModalTitle">📅 Aggiungere al calendario?</div>
+            <p id="calendarModalText" style="color: #555; font-size: 0.9rem; margin: 0 0 14px; text-align: left;"></p>
+            <button type="button" id="calendarGoogleBtn" style="width: 100%; padding: 12px; margin-bottom: 8px; border: none; border-radius: 8px; background: #1a73e8; color: white; font-weight: 600; cursor: pointer;">📅 Google Calendar</button>
+            <button type="button" id="calendarIcsBtn" style="width: 100%; padding: 12px; margin-bottom: 4px; border: none; border-radius: 8px; background: var(--accent); color: white; font-weight: 600; cursor: pointer;">📅 Altro calendario<br><span style="font-weight: 400; font-size: 0.8rem;">iPhone, Samsung, Outlook…</span></button>
+            <label id="calendarRememberRow" style="display: flex; align-items: center; gap: 8px; margin: 10px 2px; font-size: 0.85rem; color: #555; cursor: pointer;">
+                <input type="checkbox" id="calendarRemember"> Ricorda la scelta (si cambia in ⚙️ → 🎨 Personalizza)
+            </label>
+            <button type="button" id="calendarLaterBtn" style="width: 100%; padding: 10px; border: none; border-radius: 8px; background: #eee; color: #333; font-weight: 600; cursor: pointer;">Non ora</button>
+        </div>
+    </div>
+
     <!-- Settings Modal -->
     <div class="settings-modal" id="settingsModal">
         <div class="settings-content">
@@ -683,50 +748,6 @@
     <div class="gif-modal" id="gifModal">
         <div class="gif-container">
             <img src="immagini/tenor.gif" alt="Reazione gif">
-        </div>
-    </div>
-
-    <!-- Select Day Modal (per aggiungere evento da lista) -->
-    <div class="modal" id="selectDayModal">
-        <div class="modal-content" style="width: 90%; max-width: 400px; padding: 30px; background: white; border-radius: 16px;">
-            <div class="modal-header" style="margin-bottom: 30px; text-align: center; color: white;">📅 Scegli il giorno</div>
-            <form id="selectDayForm" style="display: flex; flex-direction: column; gap: 15px;">
-                <div>
-                    <label for="selectDayDay" style="display: block; margin-bottom: 5px; font-weight: 500;">Giorno</label>
-                    <div style="display: flex; gap: 8px; align-items: center;">
-                        <button type="button" id="selectDayDayMinus" style="padding: 10px 15px; background: #f0f0f0; border: 2px solid #ddd; border-radius: 6px; cursor: pointer; font-size: 1.2rem; font-weight: bold;">−</button>
-                        <input type="number" id="selectDayDay" min="1" max="31" placeholder="Inserisci il giorno" style="flex: 1; padding: 10px; border: 2px solid #ddd; border-radius: 6px; font-size: 1rem; text-align: center;">
-                        <button type="button" id="selectDayDayPlus" style="padding: 10px 15px; background: #f0f0f0; border: 2px solid #ddd; border-radius: 6px; cursor: pointer; font-size: 1.2rem; font-weight: bold;">+</button>
-                    </div>
-                </div>
-                <div>
-                    <label for="selectDayMonth" style="display: block; margin-bottom: 5px; font-weight: 500;">Mese</label>
-                    <select id="selectDayMonth" style="width: 100%; padding: 10px; border: 2px solid #ddd; border-radius: 6px; font-size: 1rem;">
-                        <option value="0">Gennaio</option>
-                        <option value="1">Febbraio</option>
-                        <option value="2">Marzo</option>
-                        <option value="3">Aprile</option>
-                        <option value="4">Maggio</option>
-                        <option value="5">Giugno</option>
-                        <option value="6">Luglio</option>
-                        <option value="7">Agosto</option>
-                        <option value="8">Settembre</option>
-                        <option value="9">Ottobre</option>
-                        <option value="10">Novembre</option>
-                        <option value="11">Dicembre</option>
-                    </select>
-                </div>
-                <div>
-                    <label for="selectDayYear" style="display: block; margin-bottom: 5px; font-weight: 500;">Anno</label>
-                    <select id="selectDayYear" style="width: 100%; padding: 10px; border: 2px solid #ddd; border-radius: 6px; font-size: 1rem;">
-                    </select>
-                </div>
-                <div style="display: flex; gap: 10px; margin-top: 20px;">
-                    <button type="button" id="closeSelectDayBtn" style="flex: 1; padding: 10px; background: #ccc; color: #333; border: none; border-radius: 6px; cursor: pointer;">Annulla</button>
-                    <button type="submit" style="flex: 1; padding: 10px; background: #667eea; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">Conferma</button>
-                </div>
-            </form>
-            <div id="selectDayError" style="color: #f44336; text-align: center; margin-top: 10px; display: none;"></div>
         </div>
     </div>
 
@@ -961,7 +982,7 @@
                     <div id="proposalChatMessages" style="overflow-y: auto; padding: 12px; max-height: 350px; min-height: 120px; display: flex; flex-direction: column; gap: 12px; background: #f5f5f5; border-radius: 8px; margin-bottom: 12px;"></div>
                     <div style="display: flex; gap: 8px;">
                         <input type="text" id="proposalChatInput" maxlength="300" placeholder="Es: io posso solo nel weekend..." style="flex: 1; min-width: 0; padding: 10px; border: 2px solid #ddd; border-radius: 6px; font-size: 0.95rem;">
-                        <button type="button" id="proposalChatSendBtn" style="padding: 10px 20px; background: #667eea; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">Invia</button>
+                        <button type="button" id="proposalChatSendBtn" style="padding: 10px 20px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">Invia</button>
                     </div>
                     <p style="font-size: 0.8rem; opacity: 0.85; margin: 8px 0 0 0;">La chat è aperta a tutti. Quando la data viene fissata, continua nell'evento.</p>
                 </div>
@@ -1043,7 +1064,7 @@
         .itinerary-total.over { background: #ffebee; color: #b71c1c; }
         .itinerary-stop { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid #eee; }
         .itinerary-stop:first-of-type { border-top: none; }
-        .itinerary-time { flex: 0 0 44px; font-weight: 700; font-size: 0.85rem; color: #667eea; padding-top: 1px; }
+        .itinerary-time { flex: 0 0 44px; font-weight: 700; font-size: 0.85rem; color: var(--accent); padding-top: 1px; }
         .itinerary-body { flex: 1; min-width: 0; }
         .itinerary-place { font-weight: 600; font-size: 0.92rem; }
         .itinerary-note { font-size: 0.85rem; color: #555; white-space: pre-wrap; }
@@ -1066,7 +1087,7 @@
     </style>
     <div class="modal event-form-modal" id="editModal">
         <div class="modal-content">
-            <div id="eventCoverContainer" style="background-color: #667eea; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); background-size: cover; background-position: center; margin: 0; padding: 16px 20px; min-height: 120px; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; border-radius: 16px 16px 0 0; overflow: hidden; box-sizing: border-box;">
+            <div id="eventCoverContainer" style="background-color: var(--accent); background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%); background-size: cover; background-position: center; margin: 0; padding: 16px 20px; min-height: 120px; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; border-radius: 16px 16px 0 0; overflow: hidden; box-sizing: border-box;">
                 <!-- "Modifica immagine": visibile solo al creatore (applyEditPermissions) -->
                 <div>
                     <button type="button" id="editImageToggleBtn" class="cover-toggle-btn" style="font-size: 0.95rem; font-weight: 600; margin-bottom: 6px;">✏️ Modifica immagine</button>
@@ -1089,7 +1110,7 @@
                     </div>
                 </div>
                 <div class="modal-tabs" style="margin-top: 15px;">
-                    <button class="modal-tab active" data-tab="edit-evento-tab" style="background: rgba(255,255,255,0.9); color: #667eea;">📌 Evento</button>
+                    <button class="modal-tab active" data-tab="edit-evento-tab" style="background: rgba(255,255,255,0.9); color: var(--accent);">📌 Evento</button>
                     <button class="modal-tab" id="editParticipantsTabBtn" data-tab="edit-participants-tab" style="background: rgba(255,255,255,0.7); color: #333;">👥 Partecipanti</button>
                     <button class="modal-tab" id="editItineraryTabBtn" data-tab="edit-itinerary-tab" style="display: none; background: rgba(255,255,255,0.7); color: #333;">🗺️ Itinerario</button>
                 </div>
@@ -1249,7 +1270,9 @@
                         </button>
                         <div id="editParticipantsList" class="participants-list" style="display: none; margin-top: 8px;"></div>
 
-                        <button type="button" class="btn-add-participant" id="editWantToParticipateBtn" style="width: 100%; padding: 10px; background: #667eea; color: white; border: none; border-radius: 6px; cursor: pointer; margin-top: 12px;">Voglio partecipare</button>
+                        <button type="button" class="btn-add-participant" id="editWantToParticipateBtn" style="width: 100%; padding: 10px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; margin-top: 12px;">Voglio partecipare</button>
+                        <!-- 📅 Aggiungi al calendario (0.8.0): solo per chi partecipa -->
+                        <button type="button" id="editCalendarBtn" style="display: none; width: 100%; padding: 10px; background: #1a73e8; color: white; border: none; border-radius: 6px; cursor: pointer; margin-top: 8px; font-weight: 600;">📅 Aggiungi al mio calendario</button>
                     </div>
 
                     <div class="form-group">
@@ -1258,7 +1281,7 @@
                         </div>
                         <div id="chatInputContainer" style="display: flex; gap: 8px;">
                             <input type="text" id="chatMessageInput" maxlength="300" placeholder="Scrivi un messaggio..." style="flex: 1; min-width: 0; padding: 10px; border: 2px solid #ddd; border-radius: 6px; font-size: 0.95rem;">
-                            <button type="button" id="chatSendBtn" style="padding: 10px 20px; background: #667eea; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">Invia</button>
+                            <button type="button" id="chatSendBtn" style="padding: 10px 20px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">Invia</button>
                         </div>
                     </div>
                 </div>
@@ -1283,7 +1306,7 @@
         <div style="background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); text-align: center; max-width: 400px; animation: slideIn 0.3s ease;">
             <div id="popupIcon" style="font-size: 48px; margin-bottom: 15px;"></div>
             <p id="popupMessage" style="font-size: 1rem; color: #333; margin-bottom: 20px;"></p>
-            <button id="popupCloseBtn" style="padding: 10px 30px; background: #667eea; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 1rem;">Ok</button>
+            <button id="popupCloseBtn" style="padding: 10px 30px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 1rem;">Ok</button>
         </div>
     </div>
 
@@ -1293,7 +1316,7 @@
             <h2 id="dayModalTitle" style="margin: 0 0 14px; color: #4a3aa8; font-size: 1.15rem;"></h2>
             <div id="dayModalList" style="display: flex; flex-direction: column; gap: 8px;"></div>
             <div style="display: flex; gap: 8px; margin-top: 16px;">
-                <button type="button" id="dayModalAddBtn" style="flex: 1; padding: 11px; background: #667eea; color: white; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; white-space: nowrap;">➕ Aggiungi</button>
+                <button type="button" id="dayModalAddBtn" style="flex: 1; padding: 11px; background: var(--accent); color: white; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; white-space: nowrap;">➕ Aggiungi</button>
                 <button type="button" id="dayModalCloseBtn" style="flex: 1; padding: 11px; background: #eee; color: #333; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer;">Chiudi</button>
             </div>
         </div>
@@ -1319,7 +1342,7 @@
             </div>
             <div id="notificationsList"></div>
             <details style="margin-top: 16px; border-top: 1px solid #eee; padding-top: 12px;">
-                <summary style="cursor: pointer; font-weight: 600; color: #667eea;">⚙️ Impostazioni notifiche</summary>
+                <summary style="cursor: pointer; font-weight: 600; color: var(--accent);">⚙️ Impostazioni notifiche</summary>
                 <div style="margin-top: 8px;">
                     <label style="display: flex; align-items: center; gap: 10px; padding: 6px 0; cursor: pointer; color: #333;">
                         <input type="checkbox" class="notification-pref" data-pref="newEvents" style="width: 18px; height: 18px;"> 🆕 Nuovi eventi e nuove proposte
@@ -1340,7 +1363,7 @@
                     <p style="font-size: 0.8rem; color: #888; margin: 8px 0 0;">Le notifiche del telefono arrivano quando l'app è aperta o in background, non quando è chiusa del tutto. Su iPhone servono l'app installata sulla schermata Home e iOS 16.4 o successivo.</p>
                 </div>
             </details>
-            <button type="button" id="notificationsCloseBtn" style="width: 100%; margin-top: 16px; padding: 12px; background: #667eea; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">Chiudi</button>
+            <button type="button" id="notificationsCloseBtn" style="width: 100%; margin-top: 16px; padding: 12px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">Chiudi</button>
         </div>
     </div>
 
@@ -1368,13 +1391,13 @@
     <div id="avatarModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); z-index: 10001; align-items: center; justify-content: center;">
         <div class="modal-content" style="max-width: 400px; width: calc(100% - 24px); box-sizing: border-box; background: white; border-radius: 12px; padding: 24px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);">
             <h2 style="margin: 0 0 12px; color: #333; font-size: 1.4rem; text-align: center;">🧍 Il tuo omino</h2>
-            <div id="avatarPreview" style="position: relative; height: 96px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 10px; margin-bottom: 16px; overflow: visible;"></div>
+            <div id="avatarPreview" style="position: relative; height: 96px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-radius: 10px; margin-bottom: 16px; overflow: visible;"></div>
             <div style="background: #f5f5f5; padding: 14px; border-radius: 8px; margin-bottom: 12px;">
                 <strong style="color: #555;">💬 Fai parlare il tuo omino</strong>
                 <p style="margin: 4px 0 10px; font-size: 0.8rem; color: #777;">Chi è collegato vedrà la nuvoletta sopra il tuo omino per 8 secondi (al massimo 10 caratteri).</p>
                 <div style="display: flex; gap: 8px;">
                     <input type="text" id="avatarBubbleInput" maxlength="10" placeholder="Es: Ciao! 👋" style="flex: 1; min-width: 0; padding: 10px; border: 2px solid #ddd; border-radius: 8px; font-size: 0.95rem; box-sizing: border-box;">
-                    <button type="button" id="avatarBubbleSendBtn" style="padding: 10px 16px; background: #667eea; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold;">Invia</button>
+                    <button type="button" id="avatarBubbleSendBtn" style="padding: 10px 16px; background: var(--accent); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold;">Invia</button>
                 </div>
                 <p id="avatarBubbleMsg" style="display: none; margin: 8px 0 0; font-size: 0.85rem; font-weight: 600;"></p>
             </div>
@@ -1382,7 +1405,7 @@
                 <strong style="color: #555;">🎭 Azioni</strong>
                 <p style="margin: 4px 0 0; font-size: 0.85rem; color: #999;">In arrivo…</p>
             </div>
-            <button type="button" id="avatarCloseBtn" style="width: 100%; padding: 12px; background: #667eea; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">Chiudi</button>
+            <button type="button" id="avatarCloseBtn" style="width: 100%; padding: 12px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">Chiudi</button>
         </div>
     </div>
 
@@ -1400,7 +1423,7 @@
     </div>
 
     <!-- ⏳ In attesa di approvazione: chi si è appena registrato non vede niente finché non viene approvato -->
-    <div id="pendingModal" style="display: none; position: fixed; inset: 0; background: linear-gradient(135deg, #667eea, #764ba2); z-index: 10040; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box;">
+    <div id="pendingModal" style="display: none; position: fixed; inset: 0; background: linear-gradient(135deg, var(--accent), var(--accent-2)); z-index: 10040; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box;">
         <div style="max-width: 400px; width: 100%; background: white; border-radius: 14px; padding: 28px 24px; text-align: center; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);">
             <div style="font-size: 3rem; margin-bottom: 8px;">⏳</div>
             <h2 style="margin: 0 0 8px; color: #333; font-size: 1.4rem;">Registrazione in attesa</h2>
@@ -1421,7 +1444,7 @@
                     <strong style="color: #666;">Nome:</strong>
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 5px;">
                         <p id="userProfileName" style="margin: 0; color: #333;"></p>
-                        <button type="button" id="userProfileNameBtn" style="padding: 6px 10px; background: #667eea; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem;">✏️ Cambia nome</button>
+                        <button type="button" id="userProfileNameBtn" style="padding: 6px 10px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem;">✏️ Cambia nome</button>
                     </div>
                 </div>
                 <div style="margin-bottom: 12px;">
@@ -1432,13 +1455,13 @@
                     <strong style="color: #666;">Password:</strong>
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 5px;">
                         <p style="margin: 0; color: #333; font-family: monospace; letter-spacing: 2px;">********</p>
-                        <button type="button" id="userProfilePasswordBtn" style="padding: 6px 10px; background: #667eea; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem;">🔑 Cambia password</button>
+                        <button type="button" id="userProfilePasswordBtn" style="padding: 6px 10px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem;">🔑 Cambia password</button>
                     </div>
                 </div>
             </div>
             <div style="display: flex; gap: 10px;">
                 <button id="userProfileLogoutBtn" style="flex: 1; padding: 12px; background: #f44336; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">🚪 Esci</button>
-                <button id="userProfileCloseBtn" style="flex: 1; padding: 12px; background: #667eea; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">Chiudi</button>
+                <button id="userProfileCloseBtn" style="flex: 1; padding: 12px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">Chiudi</button>
             </div>
         </div>
     </div>

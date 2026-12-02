@@ -93,6 +93,7 @@ $env:BACHECA_ADMIN_USER='...'; $env:BACHECA_ADMIN_PASS='...'
 ### Menu ⚙️
 - 👤 Utente — nome, password, esci
 - 🧍 Omino — la nuvoletta del tuo omino
+- 🎨 Personalizza (0.8.0) — testo grande, tema scuro, colore principale (viola, blu, verde, arancio, rosa, notte; con il tema scuro solo nero), 📅 Proponi il calendario (dopo "Voglio partecipare" o la creazione propone di aggiungere l'evento al calendario del telefono: link "TEMPLATE" di Google Calendar oppure file `.ics` per iPhone/Samsung/Outlook; niente account né permessi; scelta ricordabile in `bacheca_prefs.calendarApp`; eventi aggiunti da questo dispositivo in `localStorage.bacheca_calendar_added`, per ricordare di toglierli con "Non posso più"). Scelte del dispositivo in `localStorage.bacheca_prefs`, applicate come `data-text` / `data-theme` / `data-accent` su `<html>` e lette da `css/theme.css` (colori principali = variabili `--accent` / `--accent-2`)
 - 📖 Modo d'uso — la guida scritta (`testi/info`)
 - ℹ️ Info — la guida a schede (`immagini/guida/`)
 - 📰 News — le novità delle ultime versioni (`rilasci/`)
@@ -141,7 +142,7 @@ Un evento può essere creato **senza data** ("➕ Evento senza data") e un viagg
 Gli eventi vengono letti e scritti **solo su Firebase**; i listener in tempo reale aggiornano tutti i client aperti. Le immagini stanno in `eventImages`, separate dagli eventi; nell'evento c'è solo `imageVersion`, che cambia a ogni nuova immagine.
 
 ### Browser (locale)
-- `localStorage`: `preferredView` (calendario o lista), `colorFilters` (categorie visibili), `eventFilters` (Partecipo, Creati da me), `APP_VERSION`, notifiche e impostazioni delle notifiche (per utente)
+- `localStorage`: `bacheca_prefs` (Personalizza), `bacheca_calendar_added` (eventi aggiunti al calendario), `preferredView` (calendario o lista), `colorFilters` (categorie visibili), `eventFilters` (Partecipo, Creati da me), `APP_VERSION`, notifiche e impostazioni delle notifiche (per utente)
 
 ## 🔧 Configurazione
 

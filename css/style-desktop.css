@@ -6,7 +6,7 @@
 
 body {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
     min-height: 100vh;
     padding: 20px;
     color: #333;
@@ -81,7 +81,7 @@ h1 {
 .month-year {
     font-size: 1.8rem;
     font-weight: 600;
-    color: #667eea;
+    color: var(--accent);
     flex-basis: 100%;
     text-align: center;
     order: 4;
@@ -98,7 +98,7 @@ button {
 }
 
 .btn-nav {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
     color: white;
 }
 
@@ -109,7 +109,7 @@ button {
 
 .btn-today {
     background: #f0f0f0;
-    color: #667eea;
+    color: var(--accent);
 }
 
 .btn-today:hover {
@@ -126,7 +126,7 @@ button {
 .weekday {
     text-align: center;
     font-weight: 600;
-    color: #667eea;
+    color: var(--accent);
     padding: 12px;
     font-size: 0.9rem;
     text-transform: uppercase;
@@ -154,7 +154,7 @@ button {
 }
 
 .day:hover {
-    border-color: #667eea;
+    border-color: var(--accent);
     box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
 }
 
@@ -171,7 +171,7 @@ button {
 
 .day-number {
     font-weight: 600;
-    color: #667eea;
+    color: var(--accent);
     font-size: 0.9rem;
     margin-bottom: 8px;
 }
@@ -288,8 +288,8 @@ button {
     opacity: 0;
     transition: all 0.3s ease;
     cursor: pointer;
-    border: 2px solid #667eea;
-    color: #667eea;
+    border: 2px solid var(--accent);
+    color: var(--accent);
 }
 
 .day:hover .add-note-btn {
@@ -318,7 +318,7 @@ button {
 }
 
 .modal-content {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%) !important;
     border-radius: 16px;
     padding: 0;
     max-width: 400px;
@@ -386,12 +386,12 @@ button {
 }
 
 .modal-tab:hover {
-    color: #667eea;
+    color: var(--accent);
 }
 
 .modal-tab.active {
-    color: #667eea;
-    border-bottom-color: #667eea;
+    color: var(--accent);
+    border-bottom-color: var(--accent);
     font-weight: 600;
 }
 
@@ -447,7 +447,7 @@ button {
 .form-group textarea:focus,
 .form-group input[type="text"]:focus {
     outline: none;
-    border-color: #667eea;
+    border-color: var(--accent);
 }
 
 .modal-buttons {
@@ -458,7 +458,7 @@ button {
 .btn-save {
     flex: 1;
     padding: 12px;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
     color: white;
 }
 
@@ -510,7 +510,7 @@ footer {
 #settingsBtn, #infoBtn {
     padding: 10px 16px;
     background: white;
-    color: #667eea;
+    color: var(--accent);
     border: none;
     border-radius: 8px;
     cursor: pointer;
@@ -561,7 +561,7 @@ footer {
     font-size: 1.5rem;
     font-weight: 600;
     margin-bottom: 10px;
-    color: #667eea;
+    color: var(--accent);
 }
 
 .settings-subtitle {
@@ -592,7 +592,7 @@ footer {
 
 .settings-input-group input:focus {
     outline: none;
-    border-color: #667eea;
+    border-color: var(--accent);
 }
 
 .settings-buttons {
@@ -627,7 +627,7 @@ footer {
 
 .event-item {
     padding: 16px;
-    border: 3px solid #667eea; /* tutto il bordo del colore della categoria */
+    border: 3px solid var(--accent); /* tutto il bordo del colore della categoria */
     background: #f9f9f9;
     border-radius: 8px;
     cursor: pointer;
@@ -643,7 +643,7 @@ footer {
 .event-date {
     font-size: 0.85rem;
     font-weight: 600;
-    color: #667eea;
+    color: var(--accent);
     margin-bottom: 6px;
 }
 
@@ -676,7 +676,7 @@ footer {
 
 .event-participants {
     font-size: 0.85rem;
-    color: #667eea;
+    color: var(--accent);
     margin-top: 8px;
     padding-top: 8px;
     border-top: 1px solid #eee;
@@ -720,7 +720,7 @@ footer {
 }
 
 .btn-add-participant {
-    background: #667eea !important;
+    background: var(--accent) !important;
     color: white !important;
     border: none !important;
     border-radius: 6px !important;
@@ -779,7 +779,7 @@ footer {
 #viewToggleBtn {
     padding: 10px 16px;
     background: white;
-    color: #667eea;
+    color: var(--accent);
     border: none;
     border-radius: 8px;
     cursor: pointer;
@@ -795,7 +795,7 @@ footer {
 }
 
 #viewToggleBtn.active {
-    background: #667eea;
+    background: var(--accent);
     color: white;
 }
 
@@ -817,7 +817,7 @@ footer {
     width: 18px;
     height: 18px;
     cursor: pointer;
-    accent-color: #667eea;
+    accent-color: var(--accent);
 }
 
 .color-filter-label {
@@ -838,7 +838,7 @@ footer {
     align-items: center;
     justify-content: center;
     min-height: 100vh;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
     padding: 20px;
 }
 
@@ -866,7 +866,7 @@ footer {
 }
 
 .error-message strong {
-    color: #667eea;
+    color: var(--accent);
     font-weight: 600;
 }
 
@@ -921,7 +921,7 @@ button[type="button"]:hover {
     font-size: 1.5rem;
     font-weight: 600;
     margin-bottom: 20px;
-    color: #667eea;
+    color: var(--accent);
     flex-shrink: 0;
 }
 
@@ -1042,8 +1042,8 @@ button[type="button"]:hover {
 
 #menuBtn {
     background: white;
-    border: 2px solid #667eea;
-    color: #667eea;
+    border: 2px solid var(--accent);
+    color: var(--accent);
     width: 40px;
     height: 40px;
     border-radius: 8px;
@@ -1086,7 +1086,7 @@ button[type="button"]:hover {
 
 .modal-tab.active {
     background: rgba(255, 255, 255, 0.95) !important;
-    color: #667eea !important;
+    color: var(--accent) !important;
     font-weight: 600;
     box-shadow: 0 2px 6px rgba(102, 126, 234, 0.3);
 }
