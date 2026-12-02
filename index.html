@@ -107,11 +107,14 @@
 
         <div id="listView" class="list-view" style="display: none;">
             <div id="eventsList" class="events-list"></div>
+            <!-- Pulsante tondo "+" (0.7.2): al posto del grande "➕ Aggiungi evento" in cima alla lista.
+                 Sta dentro #listView, quindi si vede solo nella vista Lista -->
+            <button type="button" id="addEventFab" class="add-event-fab" aria-label="Aggiungi evento" title="Aggiungi evento">+</button>
         </div>
 
         <div id="calendarView" class="calendar-wrapper">
             <!-- Eventi da fissare (senza data) -->
-            <div id="proposalsBanner" style="margin-bottom: 16px;"></div>
+            <div id="proposalsBanner" style="margin-bottom: 12px;"></div>
 
             <div class="calendar-header">
                 <button class="btn-nav" id="prevBtn" style="display: none;">← Mese precedente</button>
@@ -287,6 +290,38 @@
         #filterBar .filter-panel-buttons button { flex: 1; height: 38px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
         #filterBar .filter-panel-reset { background: #ffebee; color: #c62828; }
         #filterBar .filter-panel-close { background: #eee; color: #333; }
+        /* Da fissare a striscia (0.7.2): le proposte sono schede piccole su una riga che scorre di lato,
+           così il riquadro ha sempre la stessa altezza e non spinge in basso calendario e lista */
+        .proposals-box { background: #f3f0ff; border: 2px dashed #667eea; border-radius: 12px; padding: 8px 10px; }
+        /* Se titolo e pulsanti non stanno su una riga, i pulsanti vanno sotto (allineati a destra) invece di uscire dal riquadro */
+        .proposals-box .ps-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 8px; }
+        .proposals-box .ps-title { color: #667eea; font-weight: 700; white-space: nowrap; }
+        .proposals-box .ps-buttons { display: flex; gap: 6px; margin-left: auto; max-width: 100%; }
+        .proposals-box .ps-new { padding: 6px 10px; border: none; border-radius: 6px; color: #fff; font-weight: 600; font-size: 0.85rem; cursor: pointer; white-space: nowrap; }
+        .proposals-box .ps-strip { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; padding: 9px 2px 6px; margin-top: 2px; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+        .proposals-box .ps-strip.dragging { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+        .proposals-box .ps-strip::-webkit-scrollbar { height: 6px; }
+        .proposals-box .ps-strip::-webkit-scrollbar-thumb { background: #c5bff0; border-radius: 3px; }
+        .proposals-box .ps-card { position: relative; flex: 0 0 190px; scroll-snap-align: start; background: #fff; border: 3px solid #999; border-radius: 8px; padding: 6px 9px; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.1); text-align: left; }
+        .proposals-box .ps-card-title { font-weight: 600; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.9rem; }
+        .proposals-box .ps-card-line { font-size: 0.78rem; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+        .proposals-box .ps-voted { color: #2e7d32; font-weight: 600; }
+        .proposals-box .ps-tovote { color: #e65100; font-weight: 600; }
+        .proposals-box .proposal-badge { position: absolute; top: -9px; right: -6px; background: #f44336; color: #fff; border-radius: 10px; padding: 1px 7px; font-size: 0.72rem; font-weight: bold; white-space: nowrap; }
+        /* Pulsante tondo "+" della lista (0.7.2): fisso in basso a destra, sotto i popup (.modal ha z-index 1000) */
+        /* Arancione con bordo bianco e "+" bianco disegnato col testo (non l'emoji ➕, che era viola su viola):
+           si stacca sia dallo sfondo viola sia dalle schede bianche */
+        #addEventFab.add-event-fab { position: fixed; right: 18px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 900; width: 62px; height: 62px; padding: 0 0 4px; border: 3px solid #fff; border-radius: 50%; background: #ff6f00; color: #fff; font-size: 2.4rem; font-weight: 700; line-height: 1; font-family: Arial, sans-serif; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,0.35), 0 0 0 4px rgba(255,111,0,0.25); transition: transform 0.15s ease; animation: fabPulse 2.4s ease-out 3; }
+        #addEventFab.add-event-fab:hover { opacity: 1; transform: scale(1.08); background: #f57c00; }
+        @keyframes fabPulse { 0% { box-shadow: 0 6px 18px rgba(0,0,0,0.35), 0 0 0 0 rgba(255,111,0,0.6); } 70% { box-shadow: 0 6px 18px rgba(0,0,0,0.35), 0 0 0 16px rgba(255,111,0,0); } 100% { box-shadow: 0 6px 18px rgba(0,0,0,0.35), 0 0 0 4px rgba(255,111,0,0.25); } }
+        #addEventFab.add-event-fab:active { transform: scale(0.94); }
+        #listView { padding-bottom: 84px; } /* l'ultima scheda della lista non finisce sotto il "+" */
+        .proposals-box .ps-empty { color: #8a84c9; font-size: 0.82rem; margin-top: 6px; }
+        @media (max-width: 768px) {
+            .proposals-box .ps-new { padding: 6px 8px; font-size: 0.78rem; }
+            .proposals-box .ps-long { display: none; } /* sul telefono "➕ Evento" e "✈️ Viaggio" */
+            .proposals-box .ps-card { flex-basis: 150px; }
+        }
         #eventsList .empty-list-reset { display: block; margin: 10px auto 0; padding: 8px 16px; border: none; border-radius: 8px; background: #667eea; color: #fff; font-weight: 600; cursor: pointer; }
         /* Interruttore Calendario / Lista sotto 🔔 ⚙️ e Installa app */
         .view-switch { display: inline-flex; align-items: center; gap: 8px; color: white; font-weight: 600; font-size: 0.9rem; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }

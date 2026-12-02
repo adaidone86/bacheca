@@ -76,6 +76,7 @@ def name_key(name):
 USED_NAMES = set()  # chiavi di names/ usate nelle prove, da togliere alla fine
 A = signup('a'); B = signup('b')
 now = int(time.time() * 1000)
+cid, q2 = f'claudetestc_{now}', f'claudetestq2_{now}'  # pulizia (0.7.2): qui, così la pulizia finale li conosce anche se una prova si ferma prima
 try:
     # Profili (anche chi è in attesa di approvazione crea e legge il proprio).
     # Nomi unici (0.6.1): il nome va prenotato in names/{chiave} nella stessa scrittura del profilo
@@ -392,6 +393,66 @@ try:
     else:
         results.append(('⏭️', 'Prove admin saltate (manca BACHECA_ADMIN_USER / BACHECA_ADMIN_PASS)', '-', '-'))
 
+    # 🧹 Pulizia giornaliera (0.7.2): chiunque cancella ciò che è davvero scaduto (endAt / at < ora del server)
+    DAY = 86400000
+    check('A segna la fine del suo evento (endAt)', 'permesso', A, 'PUT', f'events/{eid}/endAt', now + 30 * DAY)
+    check('endAt non numerico', 'bloccato', A, 'PUT', f'events/{eid}/endAt', 'domani')
+    check('B cancella l\'evento di A non ancora finito', 'bloccato', B, 'PATCH', '', {f'events/{eid}': None, f'eventChats/{eid}': None, f'eventImages/{eid}': None})
+    cid = f'claudetestc_{now}'
+    past_trip = {'id': cid, 'type': 'trip', 'date': '2000-01-01', 'endDate': '2000-01-02', 'title': 'Viaggio finito', 'color': 'color-trip',
+                 'creatorId': A['uid'], 'createdAt': now, 'endAt': now - DAY, 'participants': {A['uid']: True}}
+    check('A crea un viaggio già finito (per la pulizia)', 'permesso', A, 'PUT', f'events/{cid}', past_trip)
+    check('A mette immagine, chat, tappa e programma al viaggio finito', 'permesso', A, 'PATCH', '', {
+        f'eventImages/{cid}': 'data:image/jpeg;base64,AAAA',
+        f'eventChats/{cid}/messages/m1': msg(A, 'bello!'),
+        f'itineraries/{cid}/s1': {'day': 0, 'place': 'Qui', 'by': A['uid'], 'at': now},
+        f'itineraryDays/{cid}/0': {'plan': 'giro', 'by': A['uid'], 'at': now},
+        f'chatReadStatus/{A["uid"]}/{cid}': {'lastReadTimestamp': now},
+        f'chatReadStatus/{A["uid"]}/{eid}': {'lastReadTimestamp': now}})
+    check('B cancella da sola la chat del viaggio finito (senza il viaggio)', 'bloccato', B, 'DELETE', f'eventChats/{cid}')
+    check('B pulisce il viaggio finito di A con tutto', 'permesso', B, 'PATCH', '', {
+        f'events/{cid}': None, f'eventChats/{cid}': None, f'eventImages/{cid}': None,
+        f'itineraries/{cid}': None, f'itineraryDays/{cid}': None, f'chatReadStatus/{B["uid"]}/{cid}': None})
+    check('B toglie la lettura di A di un evento che non c\'è più', 'permesso', B, 'DELETE', f'chatReadStatus/{A["uid"]}/{cid}')
+    check('B toglie la lettura di A di un evento che c\'è', 'bloccato', B, 'DELETE', f'chatReadStatus/{A["uid"]}/{eid}')
+    check('B scrive una lettura di A', 'bloccato', B, 'PUT', f'chatReadStatus/{A["uid"]}/{cid}', {'lastReadTimestamp': now})
+    # Date proposte passate
+    q2 = f'claudetestq2_{now}'
+    check('A crea una proposta con una data passata e una futura (con endAt)', 'permesso', A, 'PUT', f'proposals/{q2}', {
+        'id': q2, 'title': 'Prova date', 'creatorId': A['uid'], 'creatorName': 'A', 'createdAt': now,
+        'dateOptions': {'2000-01-01': {'addedBy': 'A', 'addedById': A['uid'], 'createdAt': now, 'endAt': now - DAY},
+                        '2099-01-01': {'addedBy': 'A', 'addedById': A['uid'], 'createdAt': now, 'endAt': now + 100 * DAY}},
+        'votes': {'2000-01-01': {A['uid']: {'name': 'A', 'deviceId': A['uid']}}, '2099-01-01': {A['uid']: {'name': 'A', 'deviceId': A['uid']}}}})
+    check('endAt della data non numerico', 'bloccato', B, 'PUT', f'proposals/{q2}/dateOptions/2099-02-02', {'addedBy': 'B', 'addedById': B['uid'], 'createdAt': now, 'endAt': 'x'})
+    check('B cancella la data futura', 'bloccato', B, 'DELETE', f'proposals/{q2}/dateOptions/2099-01-01')
+    check('B cancella i voti di una data che c\'è ancora', 'bloccato', B, 'DELETE', f'proposals/{q2}/votes/2099-01-01')
+    check('B cancella la data passata con i suoi voti', 'permesso', B, 'PATCH', '', {
+        f'proposals/{q2}/dateOptions/2000-01-01': None, f'proposals/{q2}/votes/2000-01-01': None})
+    check('B passa a sé la proposta di A', 'bloccato', B, 'PUT', f'proposals/{q2}/creatorId', B['uid'])
+    # Presenze morte e nuvolette vecchie
+    check('A ha una presenza senza battito da 2 ore', 'permesso', A, 'PUT', f'presence/{A["uid"]}/old', {'active': True, 'at': now - 2 * 3600000})
+    check('A ha una presenza viva', 'permesso', A, 'PUT', f'presence/{A["uid"]}/live', {'active': True, 'at': now})
+    check('B toglie la presenza morta di A', 'permesso', B, 'DELETE', f'presence/{A["uid"]}/old')
+    check('B toglie la presenza viva di A', 'bloccato', B, 'DELETE', f'presence/{A["uid"]}/live')
+    check('B cambia la presenza di A', 'bloccato', B, 'PUT', f'presence/{A["uid"]}/old', {'active': True, 'at': now})
+    check('A ha una nuvoletta di 2 giorni fa', 'permesso', A, 'PUT', f'bubbles/{A["uid"]}', {'text': 'ciao', 'at': now - 2 * DAY})
+    check('B toglie la nuvoletta vecchia di A', 'permesso', B, 'DELETE', f'bubbles/{A["uid"]}')
+    check('A ha una nuvoletta di adesso', 'permesso', A, 'PUT', f'bubbles/{A["uid"]}', {'text': 'ciao', 'at': now})
+    check('B toglie la nuvoletta recente di A', 'bloccato', B, 'DELETE', f'bubbles/{A["uid"]}')
+    # Amministratore: Elimina utente e dati rimasti
+    check('B legge tutte le letture delle chat', 'bloccato', B, 'GET', 'chatReadStatus')
+    check('Admin legge tutte le letture delle chat', 'permesso', ADM, 'GET', 'chatReadStatus')
+    check('A cancella le statistiche di B', 'bloccato', A, 'DELETE', f'stats/{B["uid"]}')
+    check('Admin cancella le statistiche di B', 'permesso', ADM, 'DELETE', f'stats/{B["uid"]}')
+    check('Admin cancella le presenze di A', 'permesso', ADM, 'DELETE', f'presence/{A["uid"]}')
+    check('Admin cancella la nuvoletta di A', 'permesso', ADM, 'DELETE', f'bubbles/{A["uid"]}')
+    check('Admin cancella le letture di A', 'permesso', ADM, 'DELETE', f'chatReadStatus/{A["uid"]}')
+    check('Admin scrive una lettura di A', 'bloccato', ADM, 'PUT', f'chatReadStatus/{A["uid"]}/{eid}', {'lastReadTimestamp': now})
+    check('Admin toglie un voto di A', 'permesso', ADM, 'DELETE', f'proposals/{q2}/votes/2099-01-01/{A["uid"]}')
+    check('Admin passa a sé la proposta di A', 'permesso', ADM, 'PATCH', '', {
+        f'proposals/{q2}/creatorId': ADM['uid'], f'proposals/{q2}/creatorName': 'Admin'})
+    check('Admin elimina la proposta passata a sé', 'permesso', ADM, 'PATCH', '', {f'proposals/{q2}': None, f'eventChats/{q2}': None})
+
     # Eliminazioni corrette (come fa l'app: tutto in un'unica scrittura)
     check('A elimina la proposta con chat e immagine insieme', 'permesso', A, 'PATCH', '',
           {f'proposals/{pid}': None, f'eventChats/{pid}': None, f'eventImages/{pid}': None})
@@ -423,7 +484,7 @@ finally:
                 extra = {f'itineraries/{key}': None, f'itineraryDays/{key}': None} if (node == 'events' and item.get('type') == 'trip') else {}
                 db(owner, 'PATCH', '', {f'{node}/{key}': None, f'eventChats/{key}': None, f'eventImages/{key}': None, **extra})
     left = []
-    for path in [f'events/{eid}', f'proposals/{pid}', f'eventChats/{eid}', f'eventChats/{pid}', f'eventImages/{eid}', f'events/{fid}', f'proposals/{fid}', f'eventChats/{fid}', f'events/{tid}', f'itineraries/{tid}', f'itineraryDays/{tid}', f'proposals/{tpid}', f'events/{tpid}']:
+    for path in [f'events/{eid}', f'proposals/{pid}', f'eventChats/{eid}', f'eventChats/{pid}', f'eventImages/{eid}', f'events/{fid}', f'proposals/{fid}', f'eventChats/{fid}', f'events/{tid}', f'itineraries/{tid}', f'itineraryDays/{tid}', f'proposals/{tpid}', f'events/{tpid}', f'events/{cid}', f'eventChats/{cid}', f'eventImages/{cid}', f'itineraries/{cid}', f'itineraryDays/{cid}', f'proposals/{q2}']:
         st, val = db(A, 'GET', path)
         if val is not None: left.append(path)
     db(ADM, 'PATCH', '', {f'approved/{A["uid"]}': None, f'approved/{B["uid"]}': None})  # per ultime, dopo i controlli

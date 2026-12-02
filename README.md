@@ -88,7 +88,7 @@ $env:BACHECA_ADMIN_USER='...'; $env:BACHECA_ADMIN_PASS='...'
 - **Giorni passati**: sola lettura
 - **Oggi**: non si aggiungono eventi, ma quelli esistenti si aprono
 - **Da domani**: tutto consentito
-- Gli eventi dei mesi passati si cancellano da soli (i viaggi dal giorno del ritorno)
+- Pulizia giornaliera (0.7.2): il primo che apre la Bacheca ogni giorno cancella eventi e viaggi finiti (con immagine, chat, itinerario e letture), le date proposte passate con i voti, le presenze morte e le nuvolette vecchie. Le regole lo permettono solo per ciò che è scaduto (`endAt` / `at` confrontati con l'ora del server). Dalla pagina Amministrazione: 🗑️ Elimina utente e 🧹 dati rimasti di utenti che non ci sono più
 
 ### Menu ⚙️
 - 👤 Utente — nome, password, esci

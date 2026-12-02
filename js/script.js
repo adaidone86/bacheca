@@ -1069,8 +1069,7 @@ class BacheaCalendar {
         this.updateEditNameButtonText();
         // Eventi e nomi degli utenti PRIMA di renderizzare
         Promise.all([this.loadEvents(), this.loadUserNames(), this.loadReadStatus()]).then(() => {
-            this.cleanupPastEvents();
-            this.render();
+            this.render(); // la pulizia giornaliera parte quando arrivano anche le proposte (startDailyCleanup)
             this.startPresence(); // dopo i nomi degli utenti: servono per gli omini
             this.listenProposals();
             // Nascondi il loading quando tutto è pronto
@@ -2213,7 +2212,8 @@ class BacheaCalendar {
         const trip = Object.assign({ id, type: 'trip', color: 'color-trip' }, fields, {
             participants: { [this.userId]: true }, // chi crea il viaggio partecipa (può togliersi con "Non posso più")
             creatorId: this.userId,
-            createdAt: Date.now()
+            createdAt: Date.now(),
+            endAt: this.endAtFor(fields.date, fields.endDate) // da quando è passato (pulizia giornaliera, 0.7.2)
         });
         database.ref(`events/${id}`).set(trip)
             .then(() => { this.recordStat('tripsCreated'); this.showSuccessPopup('Viaggio aggiunto con successo!'); })
@@ -3349,7 +3349,8 @@ class BacheaCalendar {
             imageVersion: imageVersion,
             participants: { [this.userId]: true }, // chi crea l'evento partecipa (può togliersi con "Non posso più")
             creatorId: this.userId,
-            createdAt: Date.now()
+            createdAt: Date.now(),
+            endAt: this.endAtFor(dateKey) // da quando è passato (pulizia giornaliera, 0.7.2)
         };
 
         imageSaved
@@ -3364,17 +3365,8 @@ class BacheaCalendar {
     // Elimina l'evento con chat, letture chat e immagine, in un'unica scrittura
     deleteNote(eventId) {
         if (!eventId) return Promise.resolve();
-        const updates = {
-            [`events/${eventId}`]: null,
-            [`eventChats/${eventId}`]: null,
-            [`chatReadStatus/${this.userId}/${eventId}`]: null,
-            [`eventImages/${eventId}`]: null
-        };
-        if (this.isTrip(this.events[eventId])) {
-            updates[`itineraries/${eventId}`] = null;
-            updates[`itineraryDays/${eventId}`] = null;
-        }
-        return database.ref().update(updates).catch(error => {
+        const { updates, extra } = this.buildRemovalUpdates(eventId, { trip: this.isTrip(this.events[eventId]) });
+        return database.ref().update(updates).then(() => this.removeOthersReads(extra)).catch(error => {
             this.notifyWriteError('Eliminazione dell\'evento', error);
         });
     }
@@ -4057,14 +4049,11 @@ class BacheaCalendar {
 
         eventsList.innerHTML = '';
 
-        // Aggiungi il tasto "+" in cima
-        const addBtn = document.createElement('button');
-        addBtn.style.cssText = 'width: 100%; padding: 16px; margin-bottom: 20px; background: #667eea; color: white; border: none; border-radius: 8px; font-size: 1.2rem; cursor: pointer; font-weight: bold;';
-        addBtn.textContent = '➕ Aggiungi evento';
-        addBtn.addEventListener('click', () => this.openSelectDayModal());
-        eventsList.appendChild(addBtn);
+        // Il tasto "+" non è più in cima alla lista (0.7.2): è il pulsante tondo #addEventFab in basso a destra
+        const fab = document.getElementById('addEventFab');
+        if (fab) fab.onclick = () => this.openSelectDayModal();
 
-        // Eventi da fissare, sotto il tasto "+"
+        // Eventi da fissare, in cima alla lista
         const proposalsSection = document.createElement('div');
         proposalsSection.id = 'proposalsSection';
         proposalsSection.style.marginBottom = '8px';
@@ -5561,13 +5550,14 @@ class BacheaCalendar {
     }
 
     async loadAdminData() {
-        const [users, stats, blocked, presence, roles, approved, errors] = await Promise.all(
-            ['users', 'stats', 'blocked', 'presence', 'roles', 'approved', 'errors'].map(path =>
-                database.ref(path).once('value').then(s => s.val() || {}).catch(() => (path === 'approved' ? null : {}))));
+        const [users, stats, blocked, presence, roles, approved, errors, bubbles, chatReadStatus, names] = await Promise.all(
+            ['users', 'stats', 'blocked', 'presence', 'roles', 'approved', 'errors', 'bubbles', 'chatReadStatus', 'names'].map(path =>
+                database.ref(path).once('value').then(s => s.val() || {}).catch(() => (['approved', 'chatReadStatus', 'names'].includes(path) ? null : {}))));
         // Con le regole vecchie "roles" non si legge tutto insieme: almeno io risulto amministratore
         if (this.isAdmin && !roles[this.userId]) roles[this.userId] = 'admin';
         // approved = null: regole vecchie senza approvazione, quindi nessuno risulta "in attesa"
-        this.adminData = { users, stats, blocked, presence, roles, approved, errors };
+        // chatReadStatus / names = null: regole che non li fanno leggere tutti insieme (la pulizia li salta)
+        this.adminData = { users, stats, blocked, presence, roles, approved, errors, bubbles, chatReadStatus, names };
         await this.reserveAllNames(users);
     }
 
@@ -5634,11 +5624,18 @@ class BacheaCalendar {
             const last30 = new Date(); last30.setDate(last30.getDate() - 30);
             const from = this.getDateKey(last30);
             const pendingCount = rows.filter(r => isPending(r.uid)).length;
-            const pendingHeader = pendingCount ? `
+            // 🧹 Dati rimasti di utenti che non ci sono più (0.7.2)
+            const orphans = this.getOrphanReport();
+            const cleanupHeader = orphans.total ? `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#e3f2fd; border:1px solid #90caf9; border-radius:8px; padding:8px 10px; margin-bottom:10px;">
+                    <span style="font-size:0.85rem;">🧹 <b>${orphans.total}</b> ${orphans.total === 1 ? 'dato rimasto' : 'dati rimasti'} di utenti che non ci sono più<br><span style="color:#555;">${esc(orphans.summary)}</span></span>
+                    <button type="button" class="admin-action" data-action="cleanup" data-uid="" style="background:#1565c0;">🧹 Pulisci</button>
+                </div>` : '';
+            const pendingHeader = cleanupHeader + (pendingCount ? `
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#fff8e1; border:1px solid #ffcc80; border-radius:8px; padding:8px 10px; margin-bottom:10px;">
                     <span style="font-size:0.9rem;">⏳ <b>${pendingCount}</b> ${pendingCount === 1 ? 'iscritto aspetta' : 'iscritti aspettano'} l'approvazione</span>
                     <button type="button" class="admin-action" data-action="approveAll" data-uid="" style="background:#2e7d32;">✅ Approva tutti</button>
-                </div>` : '';
+                </div>` : '');
             content.innerHTML = pendingHeader + rows.map(({ uid, user, s }) => {
                 const pending = isPending(uid);
                 const online = this.getLiveConnections(presence[uid]).length > 0;
@@ -5665,6 +5662,7 @@ class BacheaCalendar {
                             ${pending ? `<button type="button" class="admin-action" data-action="approve" data-uid="${esc(uid)}" style="background:#2e7d32;">✅ Approva</button>` : ''}
                             <button type="button" class="admin-action" data-action="rename" data-uid="${esc(uid)}">✏️ Rinomina</button>
                             <button type="button" class="admin-action" data-action="${isBlocked ? 'unblock' : 'block'}" data-uid="${esc(uid)}">${isBlocked ? '✅ Sblocca' : '⛔ Blocca'}</button>
+                            ${isAdminUid(uid) ? '' : `<button type="button" class="admin-action" data-action="delete" data-uid="${esc(uid)}" style="background:#c62828;">🗑️ Elimina</button>`}
                         </div>`}
                     </div>`;
             }).join('') || '<p>Nessun utente</p>';
@@ -5894,9 +5892,140 @@ class BacheaCalendar {
             pending.forEach(id => { updates[`approved/${id}`] = true; });
             await database.ref().update(updates).then(() => this.showToast(`✅ Approvati: ${names}`, 'info'))
                 .catch(error => this.notifyWriteError('Approvazione utenti', error));
+        } else if (action === 'delete') {
+            await this.adminDeleteUser(uid);
+        } else if (action === 'cleanup') {
+            await this.adminCleanupOrphans();
         }
         await this.loadAdminData();
         this.renderAdminPanel();
+    }
+
+    // ===== 🗑️ Elimina utente e 🧹 dati rimasti (0.7.2) =====
+    // Firebase non avvisa quando un account viene cancellato da Authentication: i suoi dati restano.
+    // "Elimina" toglie tutto ciò che è suo; i suoi eventi, viaggi e proposte restano e passano all'amministratore
+    // (scelta dell'utente), i suoi messaggi in chat restano col suo nome. L'account di accesso si cancella poi
+    // dalla console (Authentication): dall'app servirebbe il piano a pagamento. Senza approvazione e senza profilo,
+    // se nel frattempo rientra vede solo la schermata d'attesa.
+    buildUserRemoval(uid, ownedTo) {
+        const { users = {}, names = null } = this.adminData || {};
+        const user = users[uid] || {};
+        const main = {};
+        ['users', 'approved', 'stats', 'presence', 'bubbles', 'chatReadStatus', 'errors', 'blocked'].forEach(node => {
+            main[`${node}/${uid}`] = null;
+        });
+        if (user.name) {
+            const key = this.nameKey(user.name);
+            if (!names || names[key] === uid) main[`names/${key}`] = null;
+        }
+        // Iscrizioni, voti e cose create
+        const content = {};
+        Object.values(this.events || {}).forEach(event => {
+            if (!event || !event.id) return;
+            if (event.participants && event.participants[uid]) content[`events/${event.id}/participants/${uid}`] = null;
+            if (event.creatorId === uid) content[`events/${event.id}/creatorId`] = ownedTo;
+        });
+        Object.values(this.proposals || {}).forEach(proposal => {
+            if (!proposal || !proposal.id) return;
+            Object.entries(proposal.votes || {}).forEach(([key, voters]) => {
+                if (voters && voters[uid]) content[`proposals/${proposal.id}/votes/${key}/${uid}`] = null;
+            });
+            if (proposal.creatorId === uid) {
+                content[`proposals/${proposal.id}/creatorId`] = ownedTo;
+                content[`proposals/${proposal.id}/creatorName`] = (this.userName || '').slice(0, 10);
+            }
+        });
+        return { main, content };
+    }
+
+    async adminDeleteUser(uid) {
+        if (!this.isAdmin || !uid || uid === this.userId) return;
+        const user = ((this.adminData || {}).users || {})[uid] || {};
+        const name = user.name || 'questo utente';
+        const owned = Object.values(this.events || {}).filter(e => e && e.creatorId === uid).length
+            + Object.values(this.proposals || {}).filter(p => p && p.creatorId === uid).length;
+        const ok = await this.showConfirmDialog(
+            `Eliminare ${name} (@${user.username || '?'})?\n\n` +
+            `Vengono cancellati il profilo, il nome, le statistiche, le iscrizioni agli eventi e i voti.\n` +
+            (owned ? `${owned} tra eventi, viaggi e proposte creati da ${name} restano e passano a te.\n` : '') +
+            `I messaggi in chat restano.\n\nNon si può annullare. Dopo, cancella l'account anche dalla console di Firebase (Authentication).`,
+            '🗑️ Elimina', '#c62828');
+        if (!ok) return;
+        const { main, content } = this.buildUserRemoval(uid, this.userId);
+        try {
+            if (Object.keys(content).length) await database.ref().update(content);
+            await database.ref().update(main);
+            delete this.userNames[uid];
+            this.showToast(`🗑️ ${name} eliminato. Ora cancellalo anche da Authentication nella console di Firebase.`, 'info');
+        } catch (error) {
+            this.notifyWriteError('Eliminazione dell\'utente', error);
+        }
+    }
+
+    // Dati di account che non hanno più un profilo (cancellati da Authentication prima della 0.7.2, utenti di prova)
+    // e letture del vecchio formato chatReadStatus/{evento}/{utente}
+    getOrphanReport() {
+        const data = this.adminData || {};
+        const users = data.users || {};
+        const known = (uid) => !!users[uid];
+        const empty = { total: 0, summary: '', uids: [], content: {} };
+        if (Object.keys(users).length === 0) return empty; // senza elenco utenti non si tocca niente
+        const uids = new Set();
+        const counts = {};
+        const count = (label) => { counts[label] = (counts[label] || 0) + 1; };
+        [['stats', 'statistiche'], ['presence', 'presenze'], ['bubbles', 'nuvolette'], ['chatReadStatus', 'letture chat'],
+         ['approved', 'approvazioni'], ['errors', 'errori'], ['blocked', 'blocchi']].forEach(([node, label]) => {
+            Object.keys(data[node] || {}).forEach(uid => {
+                if (!known(uid)) { uids.add(`${node}/${uid}`); count(label); }
+            });
+        });
+        Object.entries(data.names || {}).forEach(([key, uid]) => {
+            if (!known(uid)) { uids.add(`names/${key}`); count('nomi prenotati'); }
+        });
+        const content = {};
+        Object.values(this.events || {}).forEach(event => {
+            if (!event || !event.id) return;
+            Object.keys(event.participants || {}).forEach(uid => {
+                if (!known(uid)) { content[`events/${event.id}/participants/${uid}`] = null; count('iscrizioni'); }
+            });
+            if (event.creatorId && !known(event.creatorId)) { content[`events/${event.id}/creatorId`] = this.userId; count('eventi senza creatore'); }
+        });
+        Object.values(this.proposals || {}).forEach(proposal => {
+            if (!proposal || !proposal.id) return;
+            Object.entries(proposal.votes || {}).forEach(([key, voters]) => {
+                Object.keys(voters || {}).forEach(uid => {
+                    if (!known(uid)) { content[`proposals/${proposal.id}/votes/${key}/${uid}`] = null; count('voti'); }
+                });
+            });
+            if (proposal.creatorId && !known(proposal.creatorId)) {
+                content[`proposals/${proposal.id}/creatorId`] = this.userId;
+                content[`proposals/${proposal.id}/creatorName`] = (this.userName || '').slice(0, 10);
+                count('proposte senza creatore');
+            }
+        });
+        const total = Object.values(counts).reduce((a, b) => a + b, 0);
+        const summary = Object.entries(counts).map(([label, n]) => `${n} ${label}`).join(' · ');
+        return { total, summary, uids: [...uids], content };
+    }
+
+    async adminCleanupOrphans() {
+        if (!this.isAdmin) return;
+        const report = this.getOrphanReport();
+        if (!report.total) return;
+        const ok = await this.showConfirmDialog(
+            `Togliere i dati rimasti di utenti che non ci sono più?\n${report.summary}\n\n` +
+            `Eventi, viaggi e proposte senza creatore passano a te. Non si può annullare.`, '🧹 Pulisci', '#1565c0');
+        if (!ok) return;
+        const main = {};
+        report.uids.forEach(path => { main[path] = null; });
+        // A pezzi: se una parte non è permessa (regole non ancora pubblicate) le altre vanno lo stesso
+        const parts = [report.content, main].filter(part => Object.keys(part).length);
+        let failed = 0;
+        for (const part of parts) {
+            await database.ref().update(part).catch(error => { failed++; console.warn('Pulizia dati rimasti', error); });
+        }
+        if (failed) this.showErrorPopup('Una parte della pulizia non è riuscita: controlla che le regole nuove (0.7.2) siano pubblicate.');
+        else this.showToast('🧹 Pulizia fatta', 'info');
     }
 
     setupAdminListeners() {
@@ -5981,41 +6110,187 @@ class BacheaCalendar {
         return this.editingNote ? (this.events[this.editingNote.id] || null) : null;
     }
 
+    // ===== 🧹 Pulizia (0.7.2) =====
+    // endAt = mezzanotte (ora del telefono) dopo l'ultimo giorno dell'evento o del viaggio: da lì è passato.
+    // È un numero perché le regole sanno confrontare i numeri con l'ora del server (now), non le date scritte.
+    // Per le date proposte si usa il giorno della data (o della partenza): da quel giorno non si può più votare
+    endAtFor(dateKey, endDateKey = null) {
+        const [y, m, d] = String(endDateKey || dateKey).split('-').map(Number);
+        return new Date(y, m - 1, d + 1).getTime();
+    }
+
+    optionEndAt(optionKey) {
+        return this.endAtFor(this.parseProposalOptionKey(optionKey).date);
+    }
+
+    getServerNow() {
+        return Date.now() + (this.serverTimeOffset || 0);
+    }
+
+    // endAt giusto per un evento (null se mancano le date)
+    expectedEndAt(event) {
+        if (!event || !event.date) return null;
+        return this.endAtFor(event.date, this.isTrip(event) ? event.endDate : null);
+    }
+
+    // Tutto quello che va via insieme a un evento/viaggio o a una proposta (stesso id): immagine, chat,
+    // itinerario e programma dei giorni (solo viaggi), letture della chat. Le letture degli altri utenti
+    // vanno a parte (extra): con le regole vecchie farebbero fallire tutta la cancellazione
+    buildRemovalUpdates(id, { isEvent = true, trip = false } = {}) {
+        const updates = {
+            [isEvent ? `events/${id}` : `proposals/${id}`]: null,
+            [`eventChats/${id}`]: null,
+            [`eventImages/${id}`]: null,
+            [`chatReadStatus/${this.userId}/${id}`]: null
+        };
+        if (trip) {
+            updates[`itineraries/${id}`] = null;
+            updates[`itineraryDays/${id}`] = null;
+        }
+        const extra = {};
+        Object.keys(this.userNames || {}).forEach(uid => {
+            if (uid !== this.userId) extra[`chatReadStatus/${uid}/${id}`] = null;
+        });
+        return { updates, extra };
+    }
+
+    // Toglie le letture della chat degli altri utenti per un id che non esiste più (prova e basta)
+    removeOthersReads(extra) {
+        if (Object.keys(extra).length === 0) return Promise.resolve();
+        return database.ref().update(extra).catch(() => {});
+    }
+
     updateEvent(eventId, fields) {
+        // Cambiano le date: si aggiorna anche endAt (da quando l'evento è passato)
+        if (fields && ('date' in fields || 'endDate' in fields)) {
+            const merged = Object.assign({}, this.events[eventId] || {}, fields);
+            const endAt = this.expectedEndAt(merged);
+            if (endAt) fields = Object.assign({}, fields, { endAt });
+        }
         return database.ref(`events/${eventId}`).update(fields).catch(error => {
             this.notifyWriteError('Salvataggio dell\'evento', error);
         });
     }
 
-    // All'apertura dell'app gli eventi dei mesi precedenti si cancellano, con chat, letture e immagine.
-    // Ognuno cancella solo i propri (le regole non permettono di più): quelli degli altri non si vedono comunque.
-    async cleanupPastEvents() {
-        const today = new Date();
-        const firstOfMonth = this.getDateKey(new Date(today.getFullYear(), today.getMonth(), 1));
-        const removeEvent = (updates, id) => {
-            updates[`events/${id}`] = null;
-            updates[`eventChats/${id}`] = null;
-            updates[`chatReadStatus/${this.userId}/${id}`] = null;
-            updates[`eventImages/${id}`] = null;
-            if (this.isTrip(this.events[id])) {
-                updates[`itineraries/${id}`] = null;
-                updates[`itineraryDays/${id}`] = null;
-            }
-        };
+    // ===== 🧹 Pulizia giornaliera (0.7.2) =====
+    // Prima: all'apertura ognuno cancellava solo i PROPRI eventi dei mesi precedenti (quelli di chi non apriva
+    // più l'app restavano per sempre). Ora la fa chiunque apra la Bacheca, ogni giorno (all'apertura e, se resta
+    // aperta, al cambio di giorno). Il primo del giorno trova il lavoro, per gli altri non c'è niente da fare.
+    //  - eventi e viaggi finiti (prima di oggi) con immagine, chat, itinerario, programma e letture di tutti;
+    //  - date e periodi proposti già passati, con i loro voti (la proposta resta);
+    //  - presenze morte (nessun battito da 1 ora) e nuvolette degli omini più vecchie di 1 giorno;
+    //  - le proprie letture di chat che non hanno più un evento o una proposta.
+    // Le regole permettono a chiunque di cancellare solo ciò che è davvero scaduto (endAt / at < ora del server);
+    // l'admin può tutto (serve per i dati salvati prima della 0.7.2, che non hanno endAt)
+    startDailyCleanup() {
+        if (this.dailyCleanupTimer) return;
+        this.runDailyCleanup();
+        this.dailyCleanupTimer = setInterval(() => {
+            if (this.lastCleanupDay !== this.getDateKey(new Date())) this.runDailyCleanup();
+        }, 60 * 60 * 1000);
+    }
 
-        try {
+    async runDailyCleanup() {
+        if (!this.userId || !this.isApproved) return;
+        this.lastCleanupDay = this.getDateKey(new Date());
+        const tasks = [
+            ['eventi passati', () => this.cleanupPastEvents()],
+            ['date proposte passate', () => this.cleanupPastProposalOptions()],
+            ['presenze e nuvolette', () => this.cleanupStalePresence()],
+            ['letture delle chat', () => this.cleanupMyOrphanReads()]
+        ];
+        for (const [what, task] of tasks) {
+            try {
+                await task();
+            } catch (error) {
+                console.error(`Pulizia (${what}):`, error);
+                this.logError(`Pulizia ${what}: ${error && error.message ? error.message : error}`, 'runDailyCleanup');
+            }
+        }
+    }
+
+    async cleanupPastEvents() {
+        const todayKey = this.getDateKey(new Date());
+        const now = this.getServerNow();
+        for (const event of Object.values(this.events || {})) {
+            if (!event || !event.id || !event.date) continue;
+            const expected = this.expectedEndAt(event);
+            const mine = event.creatorId === this.userId || this.isAdmin;
+
+            if (this.getEventEndKey(event) >= todayKey) {
+                // Non ancora passato: chi può modificarlo sistema endAt se manca o è sbagliato (eventi di prima della 0.7.2)
+                if (mine && expected && event.endAt !== expected) {
+                    await database.ref(`events/${event.id}/endAt`).set(expected).catch(() => {});
+                }
+                continue;
+            }
+            // Passato: lo cancella chiunque se endAt dice che è finito; il creatore e l'admin comunque
+            const expired = typeof event.endAt === 'number' && event.endAt < now;
+            if (!expired && !mine) continue;
+            const { updates, extra } = this.buildRemovalUpdates(event.id, { trip: this.isTrip(event) });
+            try {
+                await database.ref().update(updates);
+                await this.removeOthersReads(extra);
+            } catch (error) {
+                console.warn('Pulizia: evento passato non cancellato', event.id, error && error.code);
+            }
+        }
+    }
+
+    // Date e periodi proposti già passati: non si possono più votare né fissare, quindi si cancellano con i voti
+    async cleanupPastProposalOptions() {
+        const todayKey = this.getDateKey(new Date());
+        const now = this.getServerNow();
+        for (const proposal of Object.values(this.proposals || {})) {
+            if (!proposal || !proposal.id || proposal.fixedDate) continue;
             const updates = {};
-            Object.values(this.events).forEach(event => {
-                if (event && event.id && event.date && this.getEventEndKey(event) < firstOfMonth && event.creatorId && event.creatorId === this.userId) { // solo i propri, anche per l'admin (i viaggi dal ritorno)
-                    removeEvent(updates, event.id);
+            Object.entries(proposal.dateOptions || {}).forEach(([key, option]) => {
+                if (this.parseProposalOptionKey(key).date >= todayKey) return;
+                const expired = option && typeof option.endAt === 'number' && option.endAt < now;
+                if (!expired && !this.isAdmin) return; // date di prima della 0.7.2 (senza endAt): solo l'admin
+                updates[`proposals/${proposal.id}/dateOptions/${key}`] = null;
+                updates[`proposals/${proposal.id}/votes/${key}`] = null;
+            });
+            if (Object.keys(updates).length === 0) continue;
+            await database.ref().update(updates).catch(error => {
+                console.warn('Pulizia: date passate non cancellate', proposal.id, error && error.code);
+            });
+        }
+    }
+
+    // Presenze rimaste dopo una chiusura senza avviso (nessun battito da 1 ora: la Bacheca non le mostra già
+    // dopo 3–15 minuti) e nuvolette più vecchie di 1 giorno (si vedono solo per 8 secondi)
+    async cleanupStalePresence() {
+        const now = this.getServerNow();
+        const [presenceSnap, bubblesSnap] = await Promise.all([
+            database.ref('presence').once('value'),
+            database.ref('bubbles').once('value')
+        ]);
+        const removals = [];
+        Object.entries(presenceSnap.val() || {}).forEach(([uid, connections]) => {
+            Object.entries(connections || {}).forEach(([connectionId, entry]) => {
+                if (this.presenceRef && connectionId === this.presenceRef.key) return;
+                const at = entry && entry.at;
+                if (typeof at !== 'number' || at < now - BacheaCalendar.PRESENCE_DEAD_MS) {
+                    removals.push(`presence/${uid}/${connectionId}`);
                 }
             });
-            if (Object.keys(updates).length > 0) {
-                await database.ref().update(updates);
-            }
-        } catch (error) {
-            console.error('Errore pulizia eventi passati:', error);
-        }
+        });
+        Object.entries(bubblesSnap.val() || {}).forEach(([uid, bubble]) => {
+            const at = bubble && bubble.at;
+            if (typeof at !== 'number' || at < now - BacheaCalendar.BUBBLE_DEAD_MS) removals.push(`bubbles/${uid}`);
+        });
+        // Una alla volta: se una non è permessa (regole vecchie) le altre vanno lo stesso
+        await Promise.all(removals.map(path => database.ref(path).remove().catch(() => {})));
+    }
+
+    // Le proprie letture di chat senza più evento né proposta (eliminati o puliti quando l'app era chiusa)
+    async cleanupMyOrphanReads() {
+        const updates = {};
+        Object.keys(this.readStatus || {}).forEach(id => {
+            if (!(this.events || {})[id] && !(this.proposals || {})[id]) updates[`chatReadStatus/${this.userId}/${id}`] = null;
+        });
+        if (Object.keys(updates).length > 0) await database.ref().update(updates);
     }
 
     updateAllBadges() {
@@ -6839,7 +7114,9 @@ class BacheaCalendar {
     listenProposals() {
         database.ref('proposals').on('value', (snapshot) => {
             this.proposals = snapshot.val() || {};
+            const firstProposals = !this.proposalsLoaded;
             this.proposalsLoaded = true;
+            if (firstProposals) this.startDailyCleanup(); // ora eventi e proposte ci sono tutti
             this.syncChatListeners(); // voti e proposte cambiati: chat da ascoltare o da lasciare
             if (!this.storedImagesPruned) { // una volta per apertura: via le immagini salvate che non servono più
                 this.storedImagesPruned = true;
@@ -6962,86 +7239,145 @@ class BacheaCalendar {
         });
     }
 
+    // 🗳️ Da fissare a striscia (0.7.2): prima c'era una scheda alta per ogni proposta, una sotto l'altra,
+    // e con tante proposte calendario e lista finivano in basso. Ora le proposte sono schede piccole
+    // su una sola riga che scorre di lato: il riquadro ha sempre la stessa altezza
     fillProposalsContainer(container, proposals) {
+        // Il riquadro si ridisegna a ogni cambiamento: la striscia resta dov'era stata fatta scorrere
+        const oldStrip = container.querySelector('.ps-strip');
+        const scrollLeft = oldStrip ? oldStrip.scrollLeft : 0;
         container.innerHTML = '';
 
         const box = document.createElement('div');
-        box.style.cssText = 'background: #f3f0ff; border: 2px dashed #667eea; border-radius: 12px; padding: 12px;';
+        box.className = 'proposals-box';
 
         const header = document.createElement('div');
-        header.style.cssText = 'display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;';
-        const label = document.createElement('strong');
-        label.style.color = '#667eea';
+        header.className = 'ps-head';
+        const label = document.createElement('span');
+        label.className = 'ps-title';
         label.textContent = `🗳️ Da fissare (${proposals.length})`;
         const newBtn = document.createElement('button');
         newBtn.type = 'button';
-        newBtn.style.cssText = 'padding: 8px 12px; background: #667eea; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;';
-        newBtn.textContent = '➕ Evento senza data';
+        newBtn.className = 'ps-new';
+        newBtn.style.background = '#667eea';
+        // Scritta lunga (PC) e corta (telefono): la sceglie il CSS, così vale anche se lo schermo cambia dopo il disegno
+        newBtn.innerHTML = '➕ Evento<span class="ps-long"> senza data</span>';
+        newBtn.title = 'Evento senza data';
         newBtn.addEventListener('click', () => this.openProposalCreate());
         const newTripBtn = document.createElement('button');
         newTripBtn.type = 'button';
-        newTripBtn.style.cssText = 'padding: 8px 12px; background: #3949ab; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;';
-        newTripBtn.textContent = '✈️ Viaggio senza data';
+        newTripBtn.className = 'ps-new';
+        newTripBtn.style.background = '#3949ab';
+        newTripBtn.innerHTML = '✈️ Viaggio<span class="ps-long"> senza data</span>';
+        newTripBtn.title = 'Viaggio senza data';
         newTripBtn.addEventListener('click', () => this.openTripProposalCreate());
-        // I due pulsanti affiancati (sul telefono occupano tutta la riga, metà ciascuno)
         const buttons = document.createElement('div');
-        const phone = this.isPhoneLayout();
-        buttons.style.cssText = `display: flex; gap: 6px; ${phone ? 'width: 100%;' : ''}`;
-        if (phone) {
-            [newBtn, newTripBtn].forEach(btn => {
-                btn.style.flex = '1 1 0';
-                btn.style.minWidth = '0';
-                btn.style.padding = '8px 4px';
-                btn.style.fontSize = '0.78rem';
-                btn.style.whiteSpace = 'nowrap';
-            });
-        }
+        buttons.className = 'ps-buttons';
         buttons.appendChild(newBtn);
         buttons.appendChild(newTripBtn);
         header.appendChild(label);
         header.appendChild(buttons);
         box.appendChild(header);
 
+        if (proposals.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'ps-empty';
+            empty.textContent = 'Nessuna proposta: quando non sapete ancora il giorno, creane una';
+            box.appendChild(empty);
+            container.appendChild(box);
+            return;
+        }
+
+        const categoryColors = {
+            'color-neutral': '#764ba2', 'color-yellow': '#ffd54f', 'color-pink': '#ff6b9d', 'color-green': '#81c784',
+            'color-blue': '#64b5f6', 'color-purple': '#26a69a', 'color-teal': '#b71c1c', 'color-orange': '#ffb74d',
+            'color-trip': '#3949ab'
+        };
+
+        const strip = document.createElement('div');
+        strip.className = 'ps-strip';
+
         proposals.forEach(proposal => {
+            const tripProposal = this.isTripProposal(proposal);
             const best = this.getBestProposalOption(proposal);
             const optionsCount = Object.keys(proposal.dateOptions || {}).length;
             const voted = this.hasVotedProposal(proposal);
-
-            const tripProposal = this.isTripProposal(proposal);
-            let summary = tripProposal ? 'Nessun periodo proposto' : 'Nessuna data proposta';
             const tied = this.getTopProposalOptions(proposal).length;
-            if (best && tied > 1) {
-                summary = `⭐ ${tied} ${tripProposal ? 'periodi' : 'date'} a pari merito · ${best.count} ${best.count === 1 ? 'voto' : 'voti'}`;
-            } else if (best) {
-                summary = `⭐ ${this.formatProposalOption(best.key, true)} · ${best.count} ${best.count === 1 ? 'voto' : 'voti'}`;
-            } else if (optionsCount > 0) {
-                summary = 'Nessun voto ancora';
-            }
-            if (optionsCount > 0) {
-                summary += tripProposal ? ` · ${optionsCount} ${optionsCount === 1 ? 'periodo' : 'periodi'}` : ` · ${optionsCount} ${optionsCount === 1 ? 'data' : 'date'}`;
-            }
 
-            const categoryColors = {
-                'color-neutral': '#764ba2', 'color-yellow': '#ffd54f', 'color-pink': '#ff6b9d', 'color-green': '#81c784',
-                'color-blue': '#64b5f6', 'color-purple': '#26a69a', 'color-teal': '#b71c1c', 'color-orange': '#ffb74d',
-                'color-trip': '#3949ab'
-            };
+            // Riga 1: la data (o il periodo) più votata; riga 2: voti, quante date e se hai votato
+            let main = tripProposal ? 'Nessun periodo proposto' : 'Nessuna data proposta';
+            if (best && tied > 1) main = `⭐ ${tied} ${tripProposal ? 'periodi' : 'date'} a pari merito`;
+            else if (best) main = `⭐ ${this.formatProposalOption(best.key, true)}`;
+            else if (optionsCount > 0) main = 'Nessun voto ancora';
+
+            const parts = [];
+            if (best) parts.push(`${best.count} ${best.count === 1 ? 'voto' : 'voti'}`);
+            if (optionsCount > 0) {
+                parts.push(tripProposal ? `${optionsCount} ${optionsCount === 1 ? 'periodo' : 'periodi'}`
+                                        : `${optionsCount} ${optionsCount === 1 ? 'data' : 'date'}`);
+            }
+            let status = '';
+            if (voted) status = '<span class="ps-voted">✓ hai votato</span>';
+            else if (optionsCount > 0) status = '<span class="ps-tovote">da votare</span>';
+            else status = tripProposal ? 'proponi un periodo' : 'proponi una data';
+            const second = [this.escapeHtml(parts.join(' · ')), status].filter(Boolean).join(' · ');
+
             const card = document.createElement('div');
-            card.style.cssText = `margin-top: 10px; padding: 10px 12px; background: white; border: 3px solid ${categoryColors[proposal.color] || '#999'}; border-radius: 8px; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.1);`;
+            card.className = 'ps-card';
+            card.style.borderColor = categoryColors[proposal.color] || '#999';
             card.setAttribute('data-proposal-id', proposal.id);
+            card.setAttribute('role', 'button');
+            card.tabIndex = 0;
+            card.title = `${proposal.title} — ${main.replace(/^⭐ /, '')}`;
             card.innerHTML = `
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-                    <span style="font-weight: 600; color: #333;">${tripProposal ? '✈️ ' : ''}${this.escapeHtml(proposal.title)}</span>
-                    <span class="proposal-badge" style="display: none; background: #f44336; color: white; border-radius: 10px; padding: 2px 8px; font-size: 0.75rem; font-weight: bold; white-space: nowrap;"></span>
-                </div>
-                <div style="font-size: 0.85rem; color: #666; margin-top: 2px;">${this.escapeHtml(summary)}${voted ? ' · <span style="color: #4CAF50;">✓ hai votato</span>' : ''}</div>
+                <span class="proposal-badge" style="display: none;"></span>
+                <div class="ps-card-title">${tripProposal ? '✈️ ' : ''}${this.escapeHtml(proposal.title)}</div>
+                <div class="ps-card-line">${this.escapeHtml(main)}</div>
+                <div class="ps-card-line">${second}</div>
             `;
             card.addEventListener('click', () => this.openProposalView(proposal.id));
-            box.appendChild(card);
+            card.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.openProposalView(proposal.id); }
+            });
+            strip.appendChild(card);
         });
 
+        box.appendChild(strip);
         container.appendChild(box);
+        strip.scrollLeft = scrollLeft;
+        this.setupStripDrag(strip);
         this.updateProposalBadges();
+    }
+
+    // Dal PC la striscia si trascina col mouse (sul telefono scorre già col dito; la rotellina con Maiusc
+    // e il touchpad funzionano da soli). Dopo un trascinamento il clic non apre la proposta
+    setupStripDrag(strip) {
+        let startX = 0, startScroll = 0, down = false, moved = false;
+        strip.addEventListener('pointerdown', (e) => {
+            if (e.pointerType !== 'mouse' || e.button !== 0) return;
+            down = true; moved = false;
+            startX = e.clientX; startScroll = strip.scrollLeft;
+        });
+        strip.addEventListener('pointermove', (e) => {
+            if (!down) return;
+            const dx = e.clientX - startX;
+            if (!moved && Math.abs(dx) > 5) {
+                moved = true;
+                strip.classList.add('dragging');
+                try { strip.setPointerCapture(e.pointerId); } catch (err) { /* niente */ }
+            }
+            if (moved) strip.scrollLeft = startScroll - dx;
+        });
+        const end = () => {
+            if (!down) return;
+            down = false;
+            strip.classList.remove('dragging');
+        };
+        strip.addEventListener('pointerup', end);
+        strip.addEventListener('pointercancel', end);
+        strip.addEventListener('click', (e) => {
+            if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; }
+        }, true);
     }
 
     showProposalModal() {
@@ -7344,7 +7680,7 @@ class BacheaCalendar {
         // Chi crea non vota in automatico: magari non può esserci
         if (firstDate) {
             const firstKey = this.proposalOptionKey(firstDate, document.getElementById('proposalTime').value);
-            proposal.dateOptions = { [firstKey]: { addedBy: this.userName || '', addedById: this.userId, createdAt: Date.now() } };
+            proposal.dateOptions = { [firstKey]: { addedBy: this.userName || '', addedById: this.userId, createdAt: Date.now(), endAt: this.optionEndAt(firstKey) } };
         }
 
         const image = this.proposalImageData;
@@ -7534,7 +7870,7 @@ class BacheaCalendar {
 
         // Chi propone una data la vota anche (può sempre togliere il voto)
         database.ref(`proposals/${proposalId}`).update({
-            [`dateOptions/${optionKey}`]: { addedBy: this.userName || '', addedById: this.userId, createdAt: Date.now() },
+            [`dateOptions/${optionKey}`]: { addedBy: this.userName || '', addedById: this.userId, createdAt: Date.now(), endAt: this.optionEndAt(optionKey) },
             [`votes/${optionKey}/${this.getVoterKey()}`]: { name: this.userName, deviceId: this.userId }
         }).then(() => {
             input.value = '';
@@ -7597,7 +7933,8 @@ class BacheaCalendar {
                 color: 'color-trip',
                 participants: participants,
                 creatorId: fresh.creatorId || this.userId,
-                createdAt: Date.now()
+                createdAt: Date.now(),
+                endAt: this.endAtFor(dateKey, optionEndDate)
             } : {
                 id: proposalId, // Stesso id: chat e immagine restano collegate
                 date: dateKey,
@@ -7611,7 +7948,8 @@ class BacheaCalendar {
                 imageVersion: fresh.imageVersion || null, // Stesso id: eventImages/{id} resta collegata
                 participants: participants,
                 creatorId: fresh.creatorId || this.userId,
-                createdAt: Date.now()
+                createdAt: Date.now(),
+                endAt: this.endAtFor(dateKey)
             };
 
             // 2. Crea l'evento (solo se non esiste già)
@@ -7757,7 +8095,7 @@ class BacheaCalendar {
         });
         // Chi crea non vota in automatico: magari non può esserci
         if (start && end) {
-            proposal.dateOptions = { [this.tripOptionKey(start, end)]: { addedBy: this.userName || '', addedById: this.userId, createdAt: Date.now() } };
+            proposal.dateOptions = { [this.tripOptionKey(start, end)]: { addedBy: this.userName || '', addedById: this.userId, createdAt: Date.now(), endAt: this.endAtFor(start) } };
         }
         database.ref(`proposals/${id}`).set(proposal)
             .then(() => {
@@ -7783,7 +8121,7 @@ class BacheaCalendar {
         }
         // Chi propone un periodo lo vota anche (può sempre togliere il voto)
         database.ref(`proposals/${proposal.id}`).update({
-            [`dateOptions/${optionKey}`]: { addedBy: this.userName || '', addedById: this.userId, createdAt: Date.now() },
+            [`dateOptions/${optionKey}`]: { addedBy: this.userName || '', addedById: this.userId, createdAt: Date.now(), endAt: this.optionEndAt(optionKey) },
             [`votes/${optionKey}/${this.getVoterKey()}`]: { name: this.userName, deviceId: this.userId }
         }).then(() => {
             startInput.value = '';
@@ -7804,13 +8142,9 @@ class BacheaCalendar {
         this.closeProposalModal();
         // Proposta, chat, immagine e letture in un'unica scrittura: le regole permettono di cancellare
         // una chat solo insieme alla sua proposta (o al suo evento)
-        database.ref().update({
-            [`proposals/${proposalId}`]: null,
-            [`eventChats/${proposalId}`]: null,
-            [`eventImages/${proposalId}`]: null,
-            [`chatReadStatus/${this.userId}/${proposalId}`]: null
-        })
-            .then(() => this.showSuccessPopup('Proposta eliminata'))
+        const { updates, extra } = this.buildRemovalUpdates(proposalId, { isEvent: false });
+        database.ref().update(updates)
+            .then(() => { this.removeOthersReads(extra); this.showSuccessPopup('Proposta eliminata'); })
             .catch(error => {
                 this.notifyWriteError('Eliminazione della proposta', error);
             });
@@ -7821,6 +8155,9 @@ class BacheaCalendar {
 // non funzionano sui browser vecchi (Safari prima della 14.1) e lì bloccherebbero tutta l'app
 BacheaCalendar.MAX_TRIP_DAYS = 60; // un viaggio dura al massimo 60 giorni (calendario e controlli del modulo)
 BacheaCalendar.TRIP_IMAGE = 'immagini/viaggio.svg'; // copertina fissa dei viaggi
+// Pulizia giornaliera (0.7.2): uguali ai limiti delle regole (presence e bubbles in firebase/database.rules.json)
+BacheaCalendar.PRESENCE_DEAD_MS = 60 * 60 * 1000;      // presenza senza battito da 1 ora = morta
+BacheaCalendar.BUBBLE_DEAD_MS = 24 * 60 * 60 * 1000;   // nuvoletta più vecchia di 1 giorno
 
 // Inizializza il calendario
 let bacheaInstance = null;

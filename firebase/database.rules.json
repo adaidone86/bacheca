@@ -17,7 +17,7 @@
     "events": {
       ".read": "(auth != null) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
       "$eventId": {
-        ".write": "((auth != null && (data.exists() ? data.child('creatorId').val() === auth.uid : newData.child('creatorId').val() === auth.uid)) || (auth != null && root.child('roles/' + auth.uid).val() === 'admin')) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
+        ".write": "(((auth != null && (data.exists() ? data.child('creatorId').val() === auth.uid : newData.child('creatorId').val() === auth.uid)) || (auth != null && root.child('roles/' + auth.uid).val() === 'admin')) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')) || (auth != null && !newData.exists() && data.child('endAt').isNumber() && data.child('endAt').val() < now && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin'))",
         ".validate": "newData.hasChildren(['id', 'date', 'title']) && newData.child('id').val() === $eventId && (!data.exists() || newData.child('creatorId').val() === data.child('creatorId').val() || root.child('roles/' + auth.uid).val() === 'admin')",
         "date": {
           ".validate": "newData.isString() && newData.val().matches(/^\\d{4}-\\d{2}-\\d{2}$/)"
@@ -79,6 +79,9 @@
         "destination": {
           ".validate": "newData.isString() && newData.val().length <= 100"
         },
+        "endAt": {
+          ".validate": "newData.isNumber()"
+        },
         "$other": {
           ".validate": false
         }
@@ -87,14 +90,14 @@
     "eventImages": {
       ".read": "(auth != null) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
       "$eventId": {
-        ".write": "((auth != null && (root.child('events/' + $eventId).exists() ? root.child('events/' + $eventId + '/creatorId').val() === auth.uid : (root.child('proposals/' + $eventId).exists() ? root.child('proposals/' + $eventId + '/creatorId').val() === auth.uid : true))) || (auth != null && root.child('roles/' + auth.uid).val() === 'admin')) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
+        ".write": "(((auth != null && (root.child('events/' + $eventId).exists() ? root.child('events/' + $eventId + '/creatorId').val() === auth.uid : (root.child('proposals/' + $eventId).exists() ? root.child('proposals/' + $eventId + '/creatorId').val() === auth.uid : true))) || (auth != null && root.child('roles/' + auth.uid).val() === 'admin')) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')) || (auth != null && !newData.exists() && (root.child('events/' + $eventId + '/endAt').isNumber() && root.child('events/' + $eventId + '/endAt').val() < now) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin'))",
         ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length < 100000"
       }
     },
     "eventChats": {
       ".read": "(auth != null) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
       "$chatId": {
-        ".write": "(auth != null && !newData.exists() && !newData.parent().parent().child('events/' + $chatId).exists() && !newData.parent().parent().child('proposals/' + $chatId).exists() && (root.child('events/' + $chatId).exists() ? root.child('events/' + $chatId + '/creatorId').val() === auth.uid || root.child('roles/' + auth.uid).val() === 'admin' : (root.child('proposals/' + $chatId).exists() ? root.child('proposals/' + $chatId + '/creatorId').val() === auth.uid || root.child('roles/' + auth.uid).val() === 'admin' : true))) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
+        ".write": "(auth != null && !newData.exists() && !newData.parent().parent().child('events/' + $chatId).exists() && !newData.parent().parent().child('proposals/' + $chatId).exists() && (root.child('events/' + $chatId).exists() ? root.child('events/' + $chatId + '/creatorId').val() === auth.uid || root.child('roles/' + auth.uid).val() === 'admin' || (root.child('events/' + $chatId + '/endAt').isNumber() && root.child('events/' + $chatId + '/endAt').val() < now) : (root.child('proposals/' + $chatId).exists() ? root.child('proposals/' + $chatId + '/creatorId').val() === auth.uid || root.child('roles/' + auth.uid).val() === 'admin' : true))) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
         "messages": {
           ".indexOn": [
             "timestamp"
@@ -107,10 +110,12 @@
       }
     },
     "chatReadStatus": {
+      ".read": "auth != null && root.child('roles/' + auth.uid).val() === 'admin' && !root.child('blocked/' + auth.uid).exists()",
       "$uid": {
         ".read": "(auth != null && auth.uid === $uid) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
-        ".write": "(auth != null && auth.uid === $uid) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
+        ".write": "((auth != null && auth.uid === $uid) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')) || (auth != null && !newData.exists() && root.child('roles/' + auth.uid).val() === 'admin' && !root.child('blocked/' + auth.uid).exists())",
         "$chatId": {
+          ".write": "auth != null && !newData.exists() && !newData.parent().parent().parent().child('events/' + $chatId).exists() && !newData.parent().parent().parent().child('proposals/' + $chatId).exists() && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
           ".validate": "newData.hasChildren(['lastReadTimestamp']) && newData.child('lastReadTimestamp').isNumber()"
         }
       }
@@ -121,23 +126,27 @@
         ".write": "(auth != null && (data.exists() ? (!newData.exists() && (data.child('creatorId').val() === auth.uid || root.child('roles/' + auth.uid).val() === 'admin')) : newData.child('creatorId').val() === auth.uid)) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
         "dateOptions": {
           "$optionKey": {
-            ".write": "(auth != null && !data.exists() && newData.exists() && newData.child('addedById').val() === auth.uid && root.child('proposals/' + $proposalId).exists()) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
+            ".write": "((auth != null && !data.exists() && newData.exists() && newData.child('addedById').val() === auth.uid && root.child('proposals/' + $proposalId).exists()) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')) || (auth != null && !newData.exists() && (data.child('endAt').isNumber() && data.child('endAt').val() < now || root.child('roles/' + auth.uid).val() === 'admin') && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin'))",
             ".validate": "$optionKey.matches(/^\\d{4}-\\d{2}-\\d{2}(_\\d{4}|~\\d{4}-\\d{2}-\\d{2})?$/) && newData.hasChildren(['addedById', 'createdAt']) && newData.child('addedBy').isString() && newData.child('addedBy').val().length <= 40 && newData.child('createdAt').isNumber()",
+            "endAt": {
+              ".validate": "newData.isNumber()"
+            },
             "$other": {
-              ".validate": "$other === 'addedBy' || $other === 'addedById' || $other === 'createdAt'"
+              ".validate": "$other === 'addedBy' || $other === 'addedById' || $other === 'createdAt' || $other === 'endAt'"
             }
           }
         },
         "votes": {
           "$optionKey": {
+            ".write": "auth != null && !newData.exists() && !newData.parent().parent().child('dateOptions/' + $optionKey).exists() && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
             ".validate": "$optionKey.matches(/^\\d{4}-\\d{2}-\\d{2}(_\\d{4}|~\\d{4}-\\d{2}-\\d{2})?$/)",
             "$voter": {
-              ".write": "(auth != null && auth.uid === $voter) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
+              ".write": "((auth != null && auth.uid === $voter) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')) || (auth != null && !newData.exists() && root.child('roles/' + auth.uid).val() === 'admin' && !root.child('blocked/' + auth.uid).exists())",
               ".validate": "newData.child('deviceId').val() === $voter && newData.child('name').isString() && newData.child('name').val().length <= 40"
             }
           }
         },
-        ".validate": "newData.hasChildren(['id', 'title', 'creatorId']) && newData.child('id').val() === $proposalId && (!data.exists() || newData.child('creatorId').val() === data.child('creatorId').val())",
+        ".validate": "newData.hasChildren(['id', 'title', 'creatorId']) && newData.child('id').val() === $proposalId && (!data.exists() || newData.child('creatorId').val() === data.child('creatorId').val() || root.child('roles/' + auth.uid).val() === 'admin')",
         "id": {
           ".validate": "newData.isString()"
         },
@@ -177,10 +186,12 @@
           ".validate": "newData.isNumber()"
         },
         "creatorId": {
-          ".validate": "newData.isString() && newData.val().length <= 128"
+          ".validate": "newData.isString() && newData.val().length <= 128",
+          ".write": "auth != null && root.child('roles/' + auth.uid).val() === 'admin' && !root.child('blocked/' + auth.uid).exists()"
         },
         "creatorName": {
-          ".validate": "newData.isString() && newData.val().length <= 10"
+          ".validate": "newData.isString() && newData.val().length <= 10",
+          ".write": "auth != null && root.child('roles/' + auth.uid).val() === 'admin' && !root.child('blocked/' + auth.uid).exists()"
         },
         "fixedDate": {
           ".validate": "newData.isString() && newData.val().length <= 25",
@@ -218,8 +229,9 @@
     "presence": {
       ".read": "(auth != null) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
       "$uid": {
-        ".write": "(auth != null && auth.uid === $uid) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
+        ".write": "((auth != null && auth.uid === $uid) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')) || (auth != null && !newData.exists() && root.child('roles/' + auth.uid).val() === 'admin' && !root.child('blocked/' + auth.uid).exists())",
         "$connectionId": {
+          ".write": "auth != null && !newData.exists() && (!data.child('at').isNumber() || data.child('at').val() < now - 3600000) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
           ".validate": "!newData.exists() || newData.hasChildren(['active', 'at']) && newData.child('active').isBoolean() && newData.child('at').isNumber()"
         }
       }
@@ -274,7 +286,7 @@
       ".read": "auth != null && root.child('roles/' + auth.uid).val() === 'admin'",
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid && !root.child('blocked/' + auth.uid).exists()",
+        ".write": "(auth != null && auth.uid === $uid && !root.child('blocked/' + auth.uid).exists()) || (auth != null && !newData.exists() && root.child('roles/' + auth.uid).val() === 'admin' && !root.child('blocked/' + auth.uid).exists())",
         "eventsCreated": {
           ".validate": "newData.isNumber() && newData.val() >= 0"
         },
@@ -332,7 +344,7 @@
     "bubbles": {
       ".read": "auth != null && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
+        ".write": "(auth != null && auth.uid === $uid && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')) || (auth != null && !newData.exists() && (!data.child('at').isNumber() || data.child('at').val() < now - 86400000 || root.child('roles/' + auth.uid).val() === 'admin') && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin'))",
         ".validate": "newData.hasChildren(['text', 'at'])",
         "text": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 10"
@@ -402,7 +414,7 @@
     "itineraries": {
       ".read": "(auth != null) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
       "$eventId": {
-        ".write": "auth != null && !newData.exists() && (!root.child('events/' + $eventId).exists() || root.child('events/' + $eventId + '/creatorId').val() === auth.uid || root.child('roles/' + auth.uid).val() === 'admin') && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
+        ".write": "auth != null && !newData.exists() && (!root.child('events/' + $eventId).exists() || root.child('events/' + $eventId + '/creatorId').val() === auth.uid || root.child('roles/' + auth.uid).val() === 'admin' || (root.child('events/' + $eventId + '/endAt').isNumber() && root.child('events/' + $eventId + '/endAt').val() < now)) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
         "$stopId": {
           ".write": "auth != null && root.child('events/' + $eventId + '/type').val() === 'trip' && (root.child('events/' + $eventId + '/participants/' + auth.uid).val() === true || root.child('events/' + $eventId + '/creatorId').val() === auth.uid || root.child('roles/' + auth.uid).val() === 'admin') && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
           ".validate": "newData.hasChildren(['day', 'place', 'by', 'at'])",
@@ -436,7 +448,7 @@
     "itineraryDays": {
       ".read": "(auth != null) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
       "$eventId": {
-        ".write": "auth != null && !newData.exists() && (!root.child('events/' + $eventId).exists() || root.child('events/' + $eventId + '/creatorId').val() === auth.uid || root.child('roles/' + auth.uid).val() === 'admin') && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
+        ".write": "auth != null && !newData.exists() && (!root.child('events/' + $eventId).exists() || root.child('events/' + $eventId + '/creatorId').val() === auth.uid || root.child('roles/' + auth.uid).val() === 'admin' || (root.child('events/' + $eventId + '/endAt').isNumber() && root.child('events/' + $eventId + '/endAt').val() < now)) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
         "$day": {
           ".write": "auth != null && root.child('events/' + $eventId + '/type').val() === 'trip' && (root.child('events/' + $eventId + '/participants/' + auth.uid).val() === true || root.child('events/' + $eventId + '/creatorId').val() === auth.uid || root.child('roles/' + auth.uid).val() === 'admin') && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
           ".validate": "$day.matches(/^\\d{1,3}$/) && newData.hasChildren(['by', 'at'])",

@@ -28,15 +28,16 @@
      (vedi 9️⃣ FILTRI E CATEGORIE)
 
    ‼️ GIORNI PASSATI E OGGI
-      • I giorni passati sono grigi: i loro eventi si vedono ma non si aprono
+      • I giorni passati sono grigi
       • Gli eventi di oggi si aprono, ma non se ne aggiungono di nuovi
       • Si creano e si spostano eventi solo da domani in poi
-      • Gli eventi dei mesi passati si cancellano da soli
+      • Il giorno dopo la fine, eventi e viaggi si cancellano da soli,
+        con chat, immagine e itinerario
 
 3️⃣ CREARE UN EVENTO
    • Nel calendario tocca un giorno (da domani in poi);
      sul telefono, se il giorno ha già degli eventi, tocca "➕ Aggiungi"
-   • Nella lista tocca "➕ Aggiungi evento" e scegli il giorno
+   • Nella lista tocca il pulsante tondo ➕ in basso a destra e scegli il giorno
    • Compila i campi:
       - Nome evento e Data: obbligatori
       - Ora, Luogo, Categoria, 💶 Quota (vuota = Gratis) e Note: facoltativi
@@ -79,15 +80,17 @@
      tocca "➕ Evento senza data" nel riquadro 🗳️ Da fissare
    • Compila come un evento normale (la prima data è facoltativa)
      e premi "Crea proposta"
-   • Il riquadro 🗳️ Da fissare è sopra il calendario e, nella lista,
-     sotto "➕ Aggiungi evento"
+   • Il riquadro 🗳️ Da fissare è sopra il calendario e in cima alla lista
+   • Le proposte sono schede piccole su una riga: scorri di lato per vederle
+     tutte (dal computer trascinale col mouse) e tocca una scheda per aprirla
    • Tutti possono proporre altre date (con l'ora, se serve) con "➕ Proponi"
    • Vota le date in cui ci sei con "👍 Ci sono"
      (tocca "✓ Ci sono (togli)" per togliere il voto)
    • ⭐ indica la data più votata
    • Chi ha creato la proposta tocca "📅 Fissa questa data":
      l'evento va nel calendario e chi ha votato quella data diventa partecipante
-   • Le date proposte non si possono cancellare
+   • Le date proposte non si possono cancellare: spariscono da sole,
+     con i loro voti, quando sono passate
    • Ogni proposta ha la sua chat, aperta a tutti
    • Chi l'ha creata può modificarla (✏️ Modifica) o eliminarla
 
