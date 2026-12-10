@@ -43,10 +43,19 @@
       - Nome evento e Data: obbligatori
       - Ora, Luogo, Categoria, 💶 Quota (vuota = Gratis) e Note: facoltativi
    • 🏷️ Dettagli della categoria: scelta la categoria compaiono i suoi campi,
-     tutti facoltativi (escursioni: dislivello, lunghezza, difficoltà…;
-     cena: tipo di cucina, prenotazione…; concerti: artista, biglietti…).
-     Il riquadro si apre e si chiude toccando il titolo.
-     I più utili si vedono anche nella Lista
+     tutti facoltativi:
+      - 🏞️ Escursioni: dislivello, lunghezza, durata, difficoltà
+      - 🍽️ Cena: tipo di cucina, prenotazione, a nome di, menù
+      - 👥 Discoteca: dress code, serata / DJ, ingresso, entrare entro le
+      - ⛹️ Sport: sport, giocatori che servono, campo
+      - 🎮 Cinema: film, lingua, biglietti
+      - 🎵 Concerti: artista, apertura cancelli, biglietti
+      - 🎭 Teatro: spettacolo, posti, durata, biglietti
+      - "Biglietti" dice a che punto siete (da prendere, presi, alla cassa):
+        il prezzo va in 💶 Quota
+      - il riquadro è già aperto: se non ti serve chiudilo toccando il titolo
+      - i più utili si vedono anche nella Lista
+        (per esempio "⛰️ 650 m · 📏 12 km · 🥾 Media")
    • Immagine: tocca "✏️ Modifica immagine"
       - "Carica Img" per scegliere una foto, poi ritagliala e premi "✅ Salva Crop"
       - "URL Img" per usare l'indirizzo di un'immagine, poi premi ✅
@@ -57,11 +66,14 @@
    ✋ SE UN CAMPO NON VA BENE
       • Il campo diventa rosso e sotto trovi cosa correggere
       • Se manca un campo obbligatorio, l'evento non si salva
-      • Se è sbagliato un campo facoltativo (link, quota, immagine)
+      • Se è sbagliato un campo facoltativo (link, quota, immagine,
+        un numero dei dettagli)
         la Bacheca ti chiede se salvare senza quel campo o correggerlo
 
 4️⃣ APRIRE, MODIFICARE ED ELIMINARE UN EVENTO
    • Tocca un evento per aprirlo: scheda 📌 Evento con tutti i dettagli
+   • Il riquadro 🏷️ Dettagli è aperto se ci sono dettagli scritti,
+     chiuso se non ce ne sono (tocca il titolo per aprirlo)
    • "🌐 Vai sul sito" apre il link dell'evento, se c'è
    • Solo chi ha creato l'evento può modificarlo e premere "Salva",
      cambiare immagine e link, oppure eliminarlo con "Elimina"
@@ -84,8 +96,8 @@
 6️⃣ EVENTI DA FISSARE (senza data)
    • Quando non sapete ancora il giorno, crea una proposta:
      tocca "➕ Evento senza data" nel riquadro 🗳️ Da fissare
-   • Compila come un evento normale (la prima data è facoltativa)
-     e premi "Crea proposta"
+   • Compila come un evento normale, anche i 🏷️ Dettagli della categoria
+     (la prima data è facoltativa), e premi "Crea proposta"
    • Il riquadro 🗳️ Da fissare è sopra il calendario e in cima alla lista
    • Le proposte sono schede piccole su una riga: scorri di lato per vederle
      tutte (dal computer trascinale col mouse) e tocca una scheda per aprirla
@@ -94,7 +106,8 @@
      (tocca "✓ Ci sono (togli)" per togliere il voto)
    • ⭐ indica la data più votata
    • Chi ha creato la proposta tocca "📅 Fissa questa data":
-     l'evento va nel calendario e chi ha votato quella data diventa partecipante
+     l'evento va nel calendario, con i suoi dettagli, e chi ha votato
+     quella data diventa partecipante
    • Le date proposte non si possono cancellare: spariscono da sole,
      con i loro voti, quando sono passate
    • Ogni proposta ha la sua chat, aperta a tutti
@@ -209,8 +222,8 @@
 📅 CALENDARIO DEL TELEFONO
    • Quando tocchi "Voglio partecipare" (o crei un evento o un viaggio)
      la Bacheca chiede "📅 Aggiungere al calendario?"
-   • 📅 Google Calendar: si apre Google Calendar con l'evento già scritto,
-     tocca "Salva"
+   • 📅 Google Calendar: si apre Google Calendar con l'evento già scritto
+     (nella descrizione ci sono anche quota, note e dettagli), tocca "Salva"
    • 📅 Altro calendario: per iPhone, Samsung, Outlook e gli altri.
      Il telefono apre l'evento e chiede di aggiungerlo
    • Spunta "Ricorda la scelta" per avere un pulsante solo le volte dopo
@@ -221,16 +234,27 @@
    • Con "Non posso più" ti ricorda di toglierlo dal calendario:
      la Bacheca non può toglierlo da sola
 
-🔟 GUIDA E NOVITÀ
-   • La guida a schede è in due parti:
+🔟 MANUALE E NOVITÀ
+   • La guida a schede (con le immagini) è in due parti:
       - Registrazione: con "❓ Guida" accanto a Crea account,
         per sapere come ci si registra prima di farlo
-      - Uso della Bacheca: la vedi appena registrato
-        e quando vuoi da ⚙️ → ℹ️ Info
-   • ◀ Indietro e Avanti ▶ (o scorri col dito),
-     "Salta ⏭" per chiuderla quando vuoi
+      - Uso della Bacheca: la vedi tutta appena registrato
+   • ⚙️ → 📘 Manuale: la guida all'uso divisa in capitoli
+     (Lista e calendario, Creare un evento, Eventi da fissare,
+     Viaggi, Notifiche, Omini…)
+      - tocca un capitolo per partire da lì: finito un capitolo
+        si continua con quello dopo
+      - "▶ Guarda tutto dall'inizio" parte dal primo capitolo
+      - sul lato sinistro ci sono le linguette dei capitoli, come i
+        segnalibri di un libro: tocca un'icona per saltare a quel capitolo
+        (quella bianca è il capitolo che stai guardando)
+      - "Chiudi ✕" chiude il manuale
+   • ◀ Indietro e Avanti ▶ (o scorri col dito)
    • ⚙️ → 📰 News: cosa c'è di nuovo nell'ultima versione
      e nelle due precedenti (tocca la freccetta per aprirle)
+   • 🔴 Quando la Bacheca si aggiorna, sulla rotellina ⚙️ compare
+     un pallino rosso con "1" e nel menu "📰 News" è colorato con "NUOVO":
+     aprilo per leggere le novità e il segnale sparisce
 
 📲 INSTALLARE L'APP
    • Android e PC (Chrome, Edge): premi "⬇️ Installa app" in alto

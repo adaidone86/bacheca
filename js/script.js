@@ -432,6 +432,7 @@ class BacheaCalendar {
         // Iscritto non ancora approvato: vede solo la schermata di attesa, il resto della Bacheca non parte
         if (this.showWelcomeVideo) {
             this.showWelcomeVideo = false;
+            this.newsAlreadySeen = true; // appena registrato: niente segnale delle novità, c'è già la guida
             await this.playVideo('usage'); // appena registrato: la guida all'uso (finisce con "Salta" o "Fine")
         }
         if (!this.isApproved) await this.showPendingScreen(); // non finisce: all'approvazione la pagina si ricarica
@@ -441,7 +442,7 @@ class BacheaCalendar {
     // Immagini in immagini/guida/01.jpg ... e scritte qui sotto (una per immagine, nello stesso ordine).
     // Per cambiare la guida: sostituire le immagini e/o modificare le scritte.
     // Due guide (0.7.1): 'registration' (prima di registrarsi, dal pulsante "❓ Guida") e 'usage' (l'uso dell'app:
-    // dopo la registrazione e da ⚙️ → ℹ️ Info). Immagini in immagini/guida/, una scritta per immagine.
+    // dopo la registrazione e da ⚙️ → 📘 Manuale, a capitoli: getGuideChapters). Immagini in immagini/guida/, una scritta per immagine.
     getGuideSlides(part = 'usage') {
         const img = name => `immagini/guida/${name}.jpg`;
         if (part === 'registration') {
@@ -451,86 +452,180 @@ class BacheaCalendar {
                 { img: img('03'), text: 'Aspetta di essere approvato: poi la Bacheca si apre da sola, con la guida all\'uso' }
             ];
         }
-        return [
-            'Benvenuto! Ecco come funziona la Bacheca',
-            null, null, // 02 e 03: registrazione (sono nell'altra guida)
-            'In alto vedi chi è collegato: ogni omino ha il suo nome',
-            'Nella Lista trovi tutti gli eventi in ordine di data',
-            'Oppure nel Calendario: passi dall\'uno all\'altro con l\'interruttore in alto. I viaggi sono strisce',
-            'Con 🔍 Filtri scegli cosa vedere: Partecipo, Creati da me e le categorie',
-            'Crea un evento (nome, data, ora, luogo…) oppure, in alto, scegli ✈️ Viaggio',
-            'Il viaggio ha i suoi campi: da dove a dove, partenza e ritorno, budget a persona e posti',
-            'Nell\'Itinerario scrivete giorno per giorno programma, spostamenti, notti e tappe con i costi',
-            'Non sapete ancora quando partire? Con "Viaggio senza data" proponete e votate i periodi',
-            'Tocca un evento per vedere tutti i dettagli',
-            'In Partecipanti ti iscrivi e chatti con gli altri',
-            'Non sapete ancora il giorno? Proponete le date…',
-            '…e votate quelle in cui ci siete con "Ci sono"',
-            'La campanella ti avvisa delle novità',
-            'Gli omini si salutano e possono parlare',
-            'Dal menu, Omino: fai dire qualcosa al tuo omino',
-            'Chi esce va via da una porta. Se sei solo, il tuo omino dorme',
-            "Nel menu trovi Utente, Omino, Modo d'uso, Info e News",
-            'In News trovi le novità di ogni versione',
-            'Tutto qui! Rivedi questa guida quando vuoi da ⚙️ → ℹ️ Info'
-        ].map((text, i) => (text ? { img: img(String(i + 1).padStart(2, '0')), text } : null)).filter(Boolean);
+        return this.getGuideChapters().flatMap(chapter => chapter.slides);
     }
 
-    // Apre la guida dalla prima scheda. Promessa risolta quando si chiude (Salta o Fine)
-    playVideo(part = 'usage') {
+    // 📘 Manuale (0.9.1): le schede della guida all'uso divise in capitoli. Dal menu si apre l'indice
+    // (i "segnalibri"): un tocco su un capitolo mostra solo le sue schede, "Guarda tutto" le mostra tutte.
+    // Ogni scheda: n = numero dell'immagine in immagini/guida/ (01.jpg …), text = la scritta sotto.
+    getGuideChapters() {
+        const slide = (n, text) => ({ img: `immagini/guida/${String(n).padStart(2, '0')}.jpg`, text });
+        return [
+            { icon: '👋', title: 'Benvenuto', slides: [
+                slide(1, 'Benvenuto! Ecco come funziona la Bacheca'),
+                slide(4, 'In alto vedi chi è collegato: ogni omino ha il suo nome')
+            ] },
+            { icon: '📋', title: 'Lista, calendario e filtri', slides: [
+                slide(5, 'Nella Lista trovi gli eventi in ordine di data, con i dettagli più utili. In alto le proposte da fissare, in basso a destra il ➕'),
+                slide(6, 'Oppure nel Calendario: passi dall\'uno all\'altro con l\'interruttore in alto. I viaggi sono strisce'),
+                slide(7, 'Con 🔍 Filtri scegli cosa vedere: Partecipo, Creati da me e le categorie')
+            ] },
+            { icon: '➕', title: 'Creare un evento', slides: [
+                slide(8, 'Crea un evento: nome, data, ora, luogo, categoria… oppure, in alto, scegli ✈️ Viaggio'),
+                slide(23, 'Scelta la categoria compaiono i suoi 🏷️ Dettagli, tutti facoltativi: se non ti servono chiudili toccando il titolo')
+            ] },
+            { icon: '📌', title: 'Aprire un evento e partecipare', slides: [
+                slide(12, 'Tocca un evento per vedere tutti i dettagli'),
+                slide(13, 'In Partecipanti ti iscrivi e chatti con gli altri'),
+                slide(25, 'Con 📅 Aggiungi al mio calendario lo metti nel calendario del telefono: Google o un altro')
+            ] },
+            { icon: '🗳️', title: 'Eventi da fissare', slides: [
+                slide(15, 'Non sapete ancora il giorno? Proponete le date e votate quelle in cui ci siete con 👍 Ci sono')
+            ] },
+            { icon: '✈️', title: 'Viaggi e itinerario', slides: [
+                slide(9, 'Il viaggio ha i suoi campi: da dove a dove, partenza e ritorno, budget a persona e posti'),
+                slide(10, 'Nell\'Itinerario scrivete giorno per giorno programma, spostamenti, notti e tappe con i costi'),
+                slide(11, 'Non sapete ancora quando partire? Con "Viaggio senza data" proponete e votate i periodi')
+            ] },
+            { icon: '🔔', title: 'Notifiche', slides: [
+                slide(16, 'La campanella ti avvisa delle novità')
+            ] },
+            { icon: '🧍', title: 'Gli omini', slides: [
+                slide(17, 'Gli omini si salutano e possono parlare'),
+                slide(18, 'Dal menu, Omino: fai dire qualcosa al tuo omino'),
+                slide(19, 'Chi esce va via da una porta. Se sei solo, il tuo omino dorme')
+            ] },
+            { icon: '⚙️', title: 'Menu e novità', slides: [
+                slide(20, "Nel menu trovi Utente, Omino, 🎨 Personalizza, Modo d'uso, Manuale e News"),
+                slide(24, 'In 🎨 Personalizza scegli testo grande, tema scuro, colore e il calendario del telefono'),
+                slide(21, 'In 📰 News le novità di ogni versione: quando ce ne sono, sulla rotellina ⚙️ compare un pallino rosso'),
+                slide(22, 'Tutto qui! Rivedi il manuale quando vuoi da ⚙️ → 📘 Manuale')
+            ] }
+        ];
+    }
+
+    // Apre la guida. Promessa risolta quando si chiude (Chiudi, Salta o Fine).
+    // part 'registration': le 3 schede della registrazione. part 'usage': tutte le schede della guida all'uso
+    // di fila (dopo la registrazione). manual = true (⚙️ → 📘 Manuale): prima l'indice dei capitoli; scelto un
+    // capitolo si parte dalla sua prima scheda e si va avanti fino alla fine (finito un capitolo inizia il
+    // successivo). A sinistra le linguette dei capitoli (#guideTabs): un tocco salta all'inizio di quel capitolo
+    playVideo(part = 'usage', { manual = false } = {}) {
         this.trackFeature(part === 'registration' ? 'guide_registration' : 'guide_open');
         return new Promise(resolve => {
-            const slides = this.getGuideSlides(part);
             const modal = document.getElementById('videoModal');
             const img = document.getElementById('guideImg');
             const text = document.getElementById('guideText');
             const count = document.getElementById('guideCount');
             const prev = document.getElementById('guidePrevBtn');
             const next = document.getElementById('guideNextBtn');
+            const nav = document.getElementById('guideNav');
+            const chapterLabel = document.getElementById('guideChapter');
+            const index = document.getElementById('guideIndex');
+            const tabs = document.getElementById('guideTabs');
+            const skip = document.getElementById('videoSkipBtn');
             const loading = document.getElementById('loadingScreen');
             if (loading) loading.style.display = 'none';
-            let index = 0;
+            const chapters = part === 'registration' ? [] : this.getGuideChapters();
+            const slides = this.getGuideSlides(part);
+            // Prima scheda di ogni capitolo nell'elenco di tutte le schede
+            const firstOf = chapters.map(c => slides.findIndex(s => s.img === c.slides[0].img));
+            const chapterAt = (pos) => {
+                let found = -1;
+                firstOf.forEach((first, i) => { if (first >= 0 && first <= pos) found = i; });
+                return found;
+            };
+            let position = 0;
+            const esc = (t) => this.escapeHtml(t);
+            tabs.innerHTML = manual ? chapters.map((c, i) =>
+                `<button type="button" class="guide-tab" data-chapter="${i}" title="${esc(c.title)}" aria-label="${esc(c.title)}">${c.icon}</button>`).join('') : '';
+            tabs.querySelectorAll('button').forEach(button => {
+                button.onclick = () => {
+                    this.trackFeature('manual_chapter');
+                    goTo(firstOf[Number(button.dataset.chapter)]);
+                };
+            });
+            const setSlideView = (visible) => {
+                [img, text].forEach(el => { el.style.display = visible ? '' : 'none'; });
+                nav.style.display = visible ? 'flex' : 'none';
+                if (!visible) chapterLabel.style.display = 'none';
+                index.style.display = visible ? 'none' : 'flex';
+                tabs.style.display = manual && visible ? 'flex' : 'none';
+                modal.classList.toggle('with-tabs', manual && visible);
+                skip.textContent = manual ? 'Chiudi ✕' : 'Salta ⏭';
+            };
             const show = () => {
-                const slide = slides[index];
+                const slide = slides[position];
                 img.src = slide.img;
                 img.alt = slide.text;
                 text.textContent = slide.text;
-                count.textContent = `${index + 1} / ${slides.length}`;
-                prev.style.visibility = index === 0 ? 'hidden' : 'visible';
-                next.textContent = index === slides.length - 1 ? 'Fine ✓' : 'Avanti ▶';
-                if (slides[index + 1]) new Image().src = slides[index + 1].img; // la prossima è già pronta
+                const current = chapterAt(position);
+                const chapter = chapters[current];
+                chapterLabel.textContent = chapter ? `${chapter.icon} ${chapter.title}` : '';
+                chapterLabel.style.display = chapter ? '' : 'none';
+                tabs.querySelectorAll('button').forEach(button => button.classList.toggle('active', Number(button.dataset.chapter) === current));
+                const activeTab = tabs.querySelector('button.active');
+                if (activeTab && activeTab.scrollIntoView) activeTab.scrollIntoView({ block: 'nearest' });
+                count.textContent = `${position + 1} / ${slides.length}`;
+                prev.style.visibility = position === 0 ? 'hidden' : 'visible';
+                next.textContent = position === slides.length - 1 ? 'Fine ✓' : 'Avanti ▶';
+                if (slides[position + 1]) new Image().src = slides[position + 1].img; // la prossima è già pronta
+            };
+            const goTo = (pos) => {
+                position = Math.max(0, Math.min(slides.length - 1, pos));
+                setSlideView(true);
+                show();
+            };
+            const showIndex = () => {
+                index.innerHTML = `<div class="guide-index-title">📘 Manuale</div>
+                    <div class="guide-index-sub">Tocca un capitolo per vedere come si fa</div>
+                    <button type="button" class="guide-index-all" data-chapter="all">▶ Guarda tutto dall'inizio</button>
+                    ${chapters.map((c, i) => `<button type="button" class="guide-index-item" data-chapter="${i}">
+                        <span class="guide-index-icon">${c.icon}</span><span class="guide-index-name">${esc(c.title)}</span>
+                        <span class="guide-index-count">${c.slides.length} ${c.slides.length === 1 ? 'scheda' : 'schede'} ›</span></button>`).join('')}`;
+                index.querySelectorAll('button[data-chapter]').forEach(button => {
+                    button.onclick = () => {
+                        const which = button.dataset.chapter;
+                        if (which === 'all') return goTo(0);
+                        this.trackFeature('manual_chapter');
+                        goTo(firstOf[Number(which)]);
+                    };
+                });
+                setSlideView(false);
             };
             const go = (step) => {
-                if (index + step >= slides.length) return close(true);
-                index = Math.max(0, index + step);
+                if (position + step >= slides.length) return close(true);
+                position = Math.max(0, position + step);
                 show();
             };
             const close = (finished = false) => {
                 if (part !== 'registration') this.trackFeature(finished === true ? 'guide_done' : 'guide_skip');
                 modal.style.display = 'none';
+                modal.classList.remove('with-tabs');
                 document.removeEventListener('keydown', onKey);
                 modal.ontouchstart = modal.ontouchend = null;
                 resolve();
             };
             const onKey = (e) => {
                 if (e.key === 'Escape') close(false);
+                else if (index.style.display !== 'none') return;
                 else if (e.key === 'ArrowRight') go(1);
                 else if (e.key === 'ArrowLeft') go(-1);
             };
-            // Sul telefono: scorrere col dito verso sinistra = avanti, verso destra = indietro
+            // Sul telefono: scorrere col dito verso sinistra = avanti, verso destra = indietro (non sull'indice)
             let touchX = null;
             modal.ontouchstart = (e) => { touchX = e.touches[0].clientX; };
             modal.ontouchend = (e) => {
-                if (touchX === null) return;
+                if (touchX === null || index.style.display !== 'none') return;
                 const dx = e.changedTouches[0].clientX - touchX;
                 touchX = null;
                 if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
             };
-            document.getElementById('videoSkipBtn').onclick = () => close(false);
+            skip.onclick = () => close(false);
             prev.onclick = () => go(-1);
             next.onclick = () => go(1);
             document.addEventListener('keydown', onKey);
-            show();
+            if (manual) showIndex();
+            else goTo(0);
             modal.style.display = 'flex';
         });
     }
@@ -1079,6 +1174,7 @@ class BacheaCalendar {
             if (loadingScreen) {
                 loadingScreen.style.display = 'none';
             }
+            this.showNewsIfUpdated(); // 🔴 è uscita una versione nuova: segnale su ⚙️ e su 📰 News (0.9.1)
         });
     }
 
@@ -1403,7 +1499,7 @@ class BacheaCalendar {
 
         // Info
         const infoBtn = document.getElementById('infoBtn');
-        if (infoBtn) infoBtn.addEventListener('click', () => { this.closeMenu(); this.playVideo('usage'); });
+        if (infoBtn) infoBtn.addEventListener('click', () => { this.closeMenu(); this.playVideo('usage', { manual: true }); }); // 📘 Manuale
         const newsBtn = document.getElementById('newsBtn');
         if (newsBtn) newsBtn.addEventListener('click', () => { this.closeMenu(); this.openInfo(); });
         const guideBtn = document.getElementById('guideBtn');
@@ -4050,10 +4146,11 @@ class BacheaCalendar {
         });
     }
 
-    // ℹ️ Info: cosa c'è di nuovo nell'ultima versione, e le due precedenti da aprire con la freccetta.
+    // 📰 News: cosa c'è di nuovo nell'ultima versione, e le due precedenti da aprire con la freccetta.
     // L'elenco delle versioni è in rilasci/elenco (dalla più nuova), il testo in rilasci/<versione>
     async openInfo() {
         this.trackFeature('news_open');
+        this.markNewsSeen(); // aperte le News: il segnale su ⚙️ e su 📰 News sparisce
         document.getElementById('infoHeader').textContent = '📰 News';
         const body = document.getElementById('infoBody');
         body.textContent = 'Caricamento…';
@@ -4083,6 +4180,38 @@ class BacheaCalendar {
 
     closeInfo() {
         document.getElementById('infoModal').classList.remove('active');
+    }
+
+    // 🔴 Segnale delle novità (0.9.1): dopo un aggiornamento NON si apre niente da solo (non deve interrompere):
+    // sulla rotellina ⚙️ compare un pallino rosso con "1" e nel menu la voce 📰 News è colorata con "NUOVO".
+    // Aprendo le News (markNewsSeen) tutto torna normale fino alla versione dopo. Una volta per versione e per
+    // dispositivo (localStorage bacheca_news_seen). Anche la prima volta in assoluto sul dispositivo (chi aveva già
+    // la Bacheca prima non ha ancora la chiave); non per chi si è appena registrato (ha la guida)
+    async showNewsIfUpdated() {
+        try {
+            const version = (await fetch('./versione', { cache: 'no-store' }).then(r => r.text())).trim();
+            if (!/^\d+\.\d+\.\d+$/.test(version)) return;
+            this.currentVersion = version;
+            if (this.newsAlreadySeen) localStorage.setItem('bacheca_news_seen', version);
+            const unseen = localStorage.getItem('bacheca_news_seen') !== version;
+            this.setNewsBadge(unseen);
+            if (unseen) this.trackFeature('news_alert');
+        } catch (e) { /* niente segnale: le novità restano in ⚙️ → 📰 News */ }
+    }
+
+    setNewsBadge(on) {
+        const menuBtn = document.getElementById('menuBtn');
+        const newsBtn = document.getElementById('newsBtn');
+        if (menuBtn) {
+            menuBtn.classList.toggle('has-news', on);
+            menuBtn.setAttribute('aria-label', on ? 'Menu: ci sono novità' : 'Menu');
+        }
+        if (newsBtn) newsBtn.classList.toggle('news-new', on);
+    }
+
+    markNewsSeen() {
+        if (this.currentVersion) localStorage.setItem('bacheca_news_seen', this.currentVersion);
+        this.setNewsBadge(false);
     }
 
     openUserProfile() {
@@ -5690,8 +5819,8 @@ class BacheaCalendar {
                 ['calendar_google', '📅 Aggiunge un evento a Google Calendar'], ['calendar_ics', '📅 Aggiunge un evento a un altro calendario']]],
             ['Altro', [['notifications_open', '🔔 Apre la campanella'], ['phone_notifications', '📲 Attiva le notifiche del telefono'],
                 ['avatar_say', '🧍 Fa parlare il suo omino'], ['profile_open', '👤 Apre Utente'], ['manual_open', '📖 Apre Modo d\'uso'],
-                ['news_open', '📰 Apre News'], ['guide_registration', '❓ Guida della registrazione'], ['guide_open', 'ℹ️ Apre la guida all\'uso'],
-                ['guide_done', '✅ Arriva in fondo alla guida all\'uso'], ['guide_skip', '⏭ Salta la guida all\'uso']]]
+                ['news_open', '📰 Apre News'], ['news_alert', '🔴 Ha il segnale delle novità'], ['guide_registration', '❓ Guida della registrazione'], ['guide_open', '📘 Apre il Manuale'],
+                ['guide_done', '✅ Arriva in fondo alla guida all\'uso'], ['manual_chapter', '📑 Apre un capitolo del Manuale'], ['guide_skip', '⏭ Salta la guida all\'uso']]]
         ];
     }
 

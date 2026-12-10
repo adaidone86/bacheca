@@ -36,7 +36,7 @@ bacheca/
 ├── testi/                  # Testi caricati a runtime
 │   ├── titolo              # 3 righe: titolo, sottotitolo, slogan
 │   └── info                # Guida "📖 Modo d'uso" (una sezione per ogni riga senza rientro)
-├── rilasci/                # Novità di ogni versione per gli utenti (ℹ️ Info) + elenco
+├── rilasci/                # Novità di ogni versione per gli utenti (📰 News) + elenco
 ├── icons/                  # Icone PWA
 ├── immagini/               # Immagini statiche
 ├── tests/                  # Prove su TEST (vedi "🧪 Prove")
@@ -95,7 +95,7 @@ $env:BACHECA_ADMIN_USER='...'; $env:BACHECA_ADMIN_PASS='...'
 - 🧍 Omino — la nuvoletta del tuo omino
 - 🎨 Personalizza (0.8.0) — testo grande, tema scuro, colore principale (viola, blu, verde, arancio, rosa, notte; con il tema scuro solo nero), 📅 Proponi il calendario (dopo "Voglio partecipare" o la creazione propone di aggiungere l'evento al calendario del telefono: link "TEMPLATE" di Google Calendar oppure file `.ics` per iPhone/Samsung/Outlook; niente account né permessi; scelta ricordabile in `bacheca_prefs.calendarApp`; eventi aggiunti da questo dispositivo in `localStorage.bacheca_calendar_added`, per ricordare di toglierli con "Non posso più"). Scelte del dispositivo in `localStorage.bacheca_prefs`, applicate come `data-text` / `data-theme` / `data-accent` su `<html>` e lette da `css/theme.css` (colori principali = variabili `--accent` / `--accent-2`)
 - 📖 Modo d'uso — la guida scritta (`testi/info`)
-- ℹ️ Info — la guida a schede (`immagini/guida/`)
+- 📘 Manuale (0.9.1, prima ℹ️ Info) — la guida a schede (`immagini/guida/`) divisa in capitoli: si apre l'indice, un tocco su un capitolo parte da lì e continua con i successivi; linguette dei capitoli sul lato sinistro (`getGuideChapters` in script.js)
 - 📰 News — le novità delle ultime versioni (`rilasci/`)
 - 🛠️ Amministrazione — solo per l'amministratore
 

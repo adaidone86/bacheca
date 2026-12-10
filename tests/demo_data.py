@@ -1,4 +1,5 @@
-"""Dati di prova su TEST: tre utenti (Anna, Marco, Giulia) con eventi, viaggi, una proposta di evento e un viaggio senza data.
+"""Dati di prova su TEST: tre utenti (Anna, Marco, Giulia) con eventi (anche con i dettagli della categoria, 0.9.0),
+viaggi, due proposte di evento e un viaggio senza data. Servono le regole della 0.9.0 pubblicate su TEST (gruppo extra).
 
 Uso (dalla cartella bacheca, con config.js qualsiasi: si usa sempre il blocco TEST):
     $env:BACHECA_ADMIN_USER='...'; $env:BACHECA_ADMIN_PASS='...'      (account TEST con ruolo admin, serve ad approvare)
@@ -11,7 +12,7 @@ Uso (dalla cartella bacheca, con config.js qualsiasi: si usa sempre il blocco TE
 Con Anna (username e password in demo_users.json) si entra nella Bacheca come utente normale, non amministratore.
 I dati hanno l'id che inizia con "claudedemo"; demo_users.json non va nel repository (.gitignore)."""
 import json, os, re, secrets, sys, time, urllib.request, urllib.error
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 sys.stdout.reconfigure(encoding='utf-8')
 
 if len(sys.argv) < 3:
@@ -73,6 +74,12 @@ def day(n):
     return (date.today() + timedelta(days=n)).isoformat()
 
 
+def end_at(n):
+    """endAt (0.7.2): mezzanotte (ora del PC) dopo il giorno fra n giorni, in millisecondi"""
+    d = date.today() + timedelta(days=n + 1)
+    return int(datetime(d.year, d.month, d.day).timestamp() * 1000)
+
+
 if cmd == 'create':
     if os.path.exists(F):
         sys.exit('Ci sono già dei dati di prova: prima "delete".')
@@ -92,7 +99,8 @@ if cmd == 'create':
     eid = f'claudedemo_cena_{now}'
     put(tm, f'events/{eid}', {'id': eid, 'date': day(7), 'title': 'Cena da Mario', 'time': '20:30', 'location': 'Trattoria da Mario',
                               'notes': 'Prenotato per 8 persone', 'fee': 25, 'color': 'color-yellow', 'link': 'https://www.example.com',
-                              'creatorId': marco['uid'], 'createdAt': now, 'participants': {marco['uid']: True}})
+                              'creatorId': marco['uid'], 'createdAt': now, 'participants': {marco['uid']: True}, 'endAt': end_at(7),
+                              'extra': {'cuisine': 'Romana', 'booking': 'Prenotato', 'bookedBy': 'Marco', 'menu': 'Alla carta'}})
     put(tg, f'events/{eid}/participants/{giulia["uid"]}', True)
     for i, (u, text) in enumerate([(marco, 'Ciao a tutti! Ho prenotato 🍝'), (giulia, 'Grande! Io ci sono')]):
         put(token(u), f'eventChats/{eid}/messages/m{i}', {'deviceId': u['uid'], 'name': u['name'], 'text': text, 'timestamp': now + i})
@@ -101,14 +109,26 @@ if cmd == 'create':
     # Evento di Giulia
     eid2 = f'claudedemo_cinema_{now}'
     put(tg, f'events/{eid2}', {'id': eid2, 'date': day(5), 'title': 'Cinema insieme', 'time': '21:15', 'location': 'Cinema Odeon',
-                               'notes': '', 'fee': 9, 'color': 'color-blue', 'link': '', 'creatorId': giulia['uid'], 'createdAt': now})
+                               'notes': '', 'fee': 9, 'color': 'color-blue', 'link': '', 'creatorId': giulia['uid'], 'createdAt': now,
+                               'endAt': end_at(5), 'extra': {'film': 'Il grande viaggio', 'language': 'Italiano', 'booking': 'Biglietti presi'}})
     data['events'].append(eid2)
+
+    # Escursione di Anna con i dettagli della categoria (0.9.0)
+    eid3 = f'claudedemo_escursione_{now}'
+    ta = token(anna)
+    put(ta, f'events/{eid3}', {'id': eid3, 'date': day(3), 'title': 'Monte Cucco', 'time': '08:30', 'location': 'Sigillo (PG)',
+                               'notes': 'Scarponi e pranzo al sacco', 'fee': 0, 'color': 'color-orange', 'link': '', 'creatorId': anna['uid'],
+                               'createdAt': now, 'participants': {anna['uid']: True}, 'endAt': end_at(3),
+                               'extra': {'elevation': 650, 'length': 12.5, 'duration': 5, 'difficulty': 'Media'}})
+    put(tg, f'events/{eid3}/participants/{giulia["uid"]}', True)
+    data['events'].append(eid3)
 
     # Viaggio di Marco (8 giorni, attraversa la settimana) con itinerario, e un weekend sovrapposto
     tid = f'claudedemo_trip_{now}'
     put(tm, f'events/{tid}', {'id': tid, 'type': 'trip', 'date': day(10), 'endDate': day(17), 'title': 'Settimana in Puglia',
                               'origin': 'Roma', 'destination': 'Salento', 'cost': 600, 'maxParticipants': 6, 'notes': 'Costume e crema solare',
-                              'color': 'color-trip', 'creatorId': marco['uid'], 'createdAt': now, 'participants': {marco['uid']: True}})
+                              'color': 'color-trip', 'creatorId': marco['uid'], 'createdAt': now, 'participants': {marco['uid']: True},
+                              'endAt': end_at(17)})
     put(tm, f'itineraryDays/{tid}/0', {'plan': 'Partenza la mattina\nSera in centro a Lecce', 'travel': 'Auto Roma → Lecce, 6 ore',
                                        'sleep': 'B&B Barocco, Lecce', 'by': marco['uid'], 'at': now})
     put(tm, f'itineraries/{tid}/s1', {'day': 0, 'time': '20:30', 'place': 'Trattoria Le Zie', 'note': 'Prenotare', 'cost': 30,
@@ -118,16 +138,28 @@ if cmd == 'create':
     tid2 = f'claudedemo_weekend_{now}'
     put(tg, f'events/{tid2}', {'id': tid2, 'type': 'trip', 'date': day(12), 'endDate': day(13), 'title': 'Weekend a Roma',
                                'origin': 'Firenze', 'destination': 'Roma', 'cost': 150, 'maxParticipants': 0, 'notes': '',
-                               'color': 'color-trip', 'creatorId': giulia['uid'], 'createdAt': now})
+                               'color': 'color-trip', 'creatorId': giulia['uid'], 'createdAt': now, 'endAt': end_at(13)})
     data['events'].append(tid2)
 
     # Proposta di evento di Giulia con date e voti
     pid = f'claudedemo_gita_{now}'
     put(tg, f'proposals/{pid}', {'id': pid, 'title': 'Gita al lago', 'time': '', 'location': 'Lago di Bracciano', 'notes': 'Pranzo al sacco',
                                  'fee': 0, 'link': '', 'color': 'color-orange', 'creatorId': giulia['uid'], 'creatorName': 'Giulia',
-                                 'createdAt': now, 'dateOptions': {day(20): {'addedBy': 'Giulia', 'addedById': giulia['uid'], 'createdAt': now}}})
+                                 'createdAt': now, 'extra': {'length': 8, 'difficulty': 'Facile'},
+                                 'dateOptions': {day(20): {'addedBy': 'Giulia', 'addedById': giulia['uid'], 'createdAt': now, 'endAt': end_at(20)},
+                                                 day(27): {'addedBy': 'Marco', 'addedById': marco['uid'], 'createdAt': now, 'endAt': end_at(27)}}})
     put(tg, f'proposals/{pid}/votes/{day(20)}/{giulia["uid"]}', {'name': 'Giulia', 'deviceId': giulia['uid']})
+    put(tm, f'proposals/{pid}/votes/{day(20)}/{marco["uid"]}', {'name': 'Marco', 'deviceId': marco['uid']})
+    put(tm, f'proposals/{pid}/votes/{day(27)}/{marco["uid"]}', {'name': 'Marco', 'deviceId': marco['uid']})
     data['proposals'].append(pid)
+
+    # Seconda proposta (concerto) di Marco: la striscia delle proposte ha più schede
+    pid2 = f'claudedemo_concerto_{now}'
+    put(tm, f'proposals/{pid2}', {'id': pid2, 'title': 'Concerto in piazza', 'time': '21:00', 'location': 'Piazza Grande',
+                                  'notes': '', 'fee': 15, 'link': '', 'color': 'color-purple', 'creatorId': marco['uid'], 'creatorName': 'Marco',
+                                  'createdAt': now, 'extra': {'artist': 'I Tre Accordi', 'booking': 'Biglietti da prendere'},
+                                  'dateOptions': {day(24): {'addedBy': 'Marco', 'addedById': marco['uid'], 'createdAt': now, 'endAt': end_at(24)}}})
+    data['proposals'].append(pid2)
 
     # Viaggio senza data di Marco con due periodi
     vid = f'claudedemo_vacanza_{now}'
@@ -135,8 +167,8 @@ if cmd == 'create':
     put(tm, f'proposals/{vid}', {'id': vid, 'type': 'trip', 'title': 'Vacanza in Sardegna', 'origin': 'Roma', 'destination': 'Sardegna del nord',
                                  'days': 5, 'cost': 700, 'maxParticipants': 4, 'notes': 'Carta d\'identità', 'color': 'color-trip',
                                  'creatorId': marco['uid'], 'creatorName': 'Marco', 'createdAt': now,
-                                 'dateOptions': {k1: {'addedBy': 'Marco', 'addedById': marco['uid'], 'createdAt': now}}})
-    put(tg, f'proposals/{vid}/dateOptions/{k2}', {'addedBy': 'Giulia', 'addedById': giulia['uid'], 'createdAt': now})
+                                 'dateOptions': {k1: {'addedBy': 'Marco', 'addedById': marco['uid'], 'createdAt': now, 'endAt': end_at(30)}}})
+    put(tg, f'proposals/{vid}/dateOptions/{k2}', {'addedBy': 'Giulia', 'addedById': giulia['uid'], 'createdAt': now, 'endAt': end_at(40)})
     put(tg, f'proposals/{vid}/votes/{k2}/{giulia["uid"]}', {'name': 'Giulia', 'deviceId': giulia['uid']})
     data['proposals'].append(vid)
 
