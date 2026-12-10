@@ -82,6 +82,11 @@
         "endAt": {
           ".validate": "newData.isNumber()"
         },
+        "extra": {
+          "$key": {
+            ".validate": "$key.matches(/^[a-zA-Z]{1,20}$/) && ((newData.isString() && newData.val().length <= 200) || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999))"
+          }
+        },
         "$other": {
           ".validate": false
         }
@@ -220,6 +225,12 @@
         "days": {
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60 && newData.val() % 1 === 0",
           ".write": "((auth != null && root.child('proposals/' + $proposalId + '/creatorId').val() === auth.uid) || (auth != null && root.child('roles/' + auth.uid).val() === 'admin')) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')"
+        },
+        "extra": {
+          ".write": "((auth != null && root.child('proposals/' + $proposalId + '/creatorId').val() === auth.uid) || (auth != null && root.child('roles/' + auth.uid).val() === 'admin')) && !root.child('blocked/' + auth.uid).exists() && (root.child('approved/' + auth.uid).val() === true || root.child('roles/' + auth.uid).val() === 'admin')",
+          "$key": {
+            ".validate": "$key.matches(/^[a-zA-Z]{1,20}$/) && ((newData.isString() && newData.val().length <= 200) || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999))"
+          }
         },
         "$other": {
           ".validate": false

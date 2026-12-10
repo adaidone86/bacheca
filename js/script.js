@@ -2709,6 +2709,7 @@ class BacheaCalendar {
         // Seleziona il colore neutro di default
         document.querySelector('input[name="eventColor"][data-color="color-neutral"]').checked = true;
         this.selectedColor = 'color-neutral';
+        this.resetExtraFields('event'); // campi della categoria vuoti (0.9.0)
         this.updateCategoryDisplay('addCategorySelect');
         this.closeCategorySelects();
 
@@ -3250,6 +3251,9 @@ class BacheaCalendar {
         current.style.color = option.style.color;
         const modal = select.closest('.modal');
         if (modal) this.applyCategoryTheme(modal.id, checked.dataset.color);
+        // Campi della categoria (0.9.0)
+        const prefix = { addCategorySelect: 'event', editCategorySelect: 'edit', proposalCategorySelect: 'proposal' }[selectId];
+        if (prefix) this.renderExtraFields(prefix, checked.dataset.color);
     }
 
     // Sfondo del modal per categoria: sfumatura dal colore della categoria a una sua tonalità più scura
@@ -3313,6 +3317,7 @@ class BacheaCalendar {
         });
         const pendingImage = this.pendingImageUrlProblem('eventImageUrl', 'eventImageUrlInputContainer', 'addImagePanel', 'l\'immagine di quell\'indirizzo');
         if (pendingImage) optional.push(pendingImage);
+        const extra = this.readExtraFields('event', this.selectedColor, optional); // campi della categoria (0.9.0)
         if (!await this.checkFormFields(required, optional, 'creare l\'evento')) return;
         document.getElementById('eventImageUrl').value = '';
 
@@ -3341,6 +3346,7 @@ class BacheaCalendar {
             createdAt: Date.now(),
             endAt: this.endAtFor(dateKey) // da quando è passato (pulizia giornaliera, 0.7.2)
         };
+        if (Object.keys(extra).length) event.extra = extra;
 
         imageSaved
             .then(() => database.ref(`events/${id}`).set(event))
@@ -3933,6 +3939,7 @@ class BacheaCalendar {
                         ${event.time ? `<div class="event-time">🕐 ${this.escapeHtml(event.time)}</div>` : ''}
                         ${event.location ? `<div class="event-location">📍 ${this.escapeHtml(event.location)}</div>` : ''}
                         <div class="event-location">💶 ${this.formatFee(event.fee)}</div>
+                        ${(() => { const lines = this.getExtraLines(this.events[event.id] || event, { listOnly: true }); return lines.length ? `<div class="event-location event-extra">${this.escapeHtml(lines.join(' · '))}</div>` : ''; })()}
                         ${event.notes ? `<div class="event-notes">${this.escapeHtml(event.notes).replace(/\n/g, '<br>')}</div>` : ''}`}
                         ${participantsHtml}
                     </div>
@@ -4461,6 +4468,133 @@ class BacheaCalendar {
         if (modal && modal.style.display === 'flex') this.renderNotificationsPanel();
     }
 
+    // ===== 🏷️ Campi della categoria (0.9.0) =====
+    // Ogni categoria ha qualche campo in più (escursioni: dislivello, lunghezza…), tutti facoltativi.
+    // Senza categoria non ce ne sono; i viaggi hanno i loro campi e non li usano.
+    // Si salvano in un unico gruppo `extra` dell'evento o della proposta ({chiave: testo o numero}): le regole
+    // controllano solo nome e lunghezza, così aggiungere un campo qui non richiede di cambiarle.
+    // L'elenco dei campi è BacheaCalendar.EXTRA_FIELDS (in fondo al file)
+    getExtraDefs(color) {
+        if (!color || color === 'color-trip') return [];
+        return BacheaCalendar.EXTRA_FIELDS[color] || [];
+    }
+
+    // Un valore come si legge: "650 m", "12,5 km", "Media"
+    formatExtraValue(def, value) {
+        if (value === undefined || value === null || value === '') return '';
+        if (def.type === 'number') {
+            const n = Number(value);
+            const text = Number.isInteger(n) ? n.toLocaleString('it-IT') : n.toLocaleString('it-IT', { maximumFractionDigits: 1 });
+            return def.format ? def.format(text, n) : `${text}${def.unit ? ' ' + def.unit : ''}`;
+        }
+        return String(value);
+    }
+
+    // Righe da mostrare: tutte (dettaglio) o solo quelle marcate list (vista Lista)
+    getExtraLines(item, { listOnly = false } = {}) {
+        const extra = (item && item.extra) || {};
+        return this.getExtraDefs(item && item.color)
+            .filter(def => (!listOnly || def.list) && extra[def.key] !== undefined && extra[def.key] !== '')
+            .map(def => listOnly ? `${def.icon} ${this.formatExtraValue(def, extra[def.key])}` : `${def.icon} ${def.label}: ${this.formatExtraValue(def, extra[def.key])}`);
+    }
+
+    // Quando si apre un modulo: i valori da cui partire (quelli salvati o niente)
+    // Senza values (evento o proposta nuovi) il riquadro parte aperto; con values (un evento o una proposta
+    // che esistono già, anche senza dettagli) parte aperto solo se c'è qualcosa di compilato
+    resetExtraFields(prefix, values) {
+        this.extraDraft = this.extraDraft || {};
+        this.extraDraft[prefix] = Object.assign({}, values || {});
+        this.extraStartOpen = this.extraStartOpen || {};
+        const existing = arguments.length > 1;
+        this.extraStartOpen[prefix] = !existing || Object.values(values || {}).some(v => v !== undefined && v !== null && v !== '');
+        const box = document.getElementById(`${prefix}ExtraFields`);
+        if (box) box.innerHTML = '';
+    }
+
+    // Valori scritti adesso nel modulo (anche se non salvati): servono a non perderli cambiando categoria
+    collectExtraInputs(prefix) {
+        const values = {};
+        document.querySelectorAll(`#${prefix}ExtraFields [data-extra]`).forEach(input => { values[input.dataset.extra] = input.value; });
+        return values;
+    }
+
+    // Disegna i campi della categoria scelta nel modulo (prefix: event = nuovo, edit = modifica, proposal = proposta)
+    renderExtraFields(prefix, color) {
+        const box = document.getElementById(`${prefix}ExtraFields`);
+        if (!box) return;
+        this.extraDraft = this.extraDraft || {};
+        const draft = Object.assign({}, this.extraDraft[prefix] || {}, this.collectExtraInputs(prefix));
+        this.extraDraft[prefix] = draft;
+        const defs = this.getExtraDefs(color);
+        const readOnly = prefix === 'edit' && this.canEditCurrentEvent === false;
+        // In sola lettura (chi non ha creato l'evento) si vedono solo i campi compilati
+        const shown = readOnly ? defs.filter(def => draft[def.key] !== undefined && draft[def.key] !== '') : defs;
+        if (!shown.length) { box.innerHTML = ''; return; }
+        const esc = (t) => this.escapeHtml(t);
+        const field = (def) => {
+            const id = `${prefix}Extra_${def.key}`;
+            const value = draft[def.key] !== undefined && draft[def.key] !== null ? String(draft[def.key]) : '';
+            let input;
+            if (def.type === 'select') {
+                const options = def.options.includes(value) || !value ? def.options : def.options.concat([value]);
+                input = `<select id="${id}" data-extra="${def.key}"${readOnly ? ' disabled' : ''}>
+                    <option value="">—</option>${options.map(o => `<option value="${esc(o)}"${o === value ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+            } else {
+                const attrs = def.type === 'number'
+                    ? `type="text" inputmode="decimal" maxlength="7"`
+                    : def.type === 'time' ? `type="time"` : `type="text" maxlength="${def.max || 100}"`;
+                const shownValue = def.type === 'number' && value ? value.replace('.', ',') : value;
+                input = `<input ${attrs} id="${id}" data-extra="${def.key}" value="${esc(shownValue)}" placeholder="${esc(def.placeholder || '')}"${readOnly ? ' disabled' : ''}>`;
+            }
+            const unit = def.type === 'number' && def.unit ? `<span class="extra-unit">${esc(def.unit)}</span>` : '';
+            return `<div class="form-group extra-field${def.wide ? ' wide' : ''}"><label for="${id}">${def.icon} ${esc(def.label)}</label><div class="extra-input">${input}${unit}</div></div>`;
+        };
+        const category = (this.getCategories().find(c => c.color === color) || {}).label || '';
+        // Riquadro richiudibile: aperto quando si crea, nell'evento o proposta esistente aperto solo se
+        // c'è qualcosa di compilato (resetExtraFields); poi resta come l'ha lasciato l'utente, anche cambiando categoria
+        const previous = box.querySelector('details');
+        const open = previous ? previous.open : (this.extraStartOpen || {})[prefix] !== false;
+        const filled = defs.filter(def => draft[def.key] !== undefined && draft[def.key] !== null && draft[def.key] !== '').length;
+        const count = filled ? ` · ${filled} ${filled === 1 ? 'compilato' : 'compilati'}` : '';
+        box.innerHTML = `<details class="extra-box"${open ? ' open' : ''}>
+            <summary class="extra-title">🏷️ Dettagli${category && color !== 'color-neutral' ? ` · ${esc(category)}` : ''} <span>(facoltativi${count})</span></summary>
+            <div class="extra-grid">${shown.map(field).join('')}</div></details>`;
+    }
+
+    // Legge i campi della categoria: {values, problems}. I numeri accettano la virgola; quelli sbagliati vanno
+    // nell'elenco dei campi facoltativi da sistemare (checkFormFields), come la quota e il link
+    // originalExtra: in modifica, i valori salvati (un numero sbagliato resta com'era); undefined = nuovo
+    readExtraFields(prefix, color, optional, originalExtra) {
+        const editing = originalExtra !== undefined;
+        const values = {};
+        this.getExtraDefs(color).forEach(def => {
+            const input = document.getElementById(`${prefix}Extra_${def.key}`);
+            if (!input) return;
+            const raw = input.value.trim();
+            if (!raw) return;
+            if (def.type === 'number') {
+                const n = Number(raw.replace(/\s/g, '').replace(',', '.'));
+                if (!Number.isFinite(n) || n < (def.min || 0) || n > def.max) {
+                    const details = input.closest('details');
+                    if (details) details.open = true; // il campo da sistemare deve vedersi
+                    optional.push({ id: input.id, label: def.label, message: `scrivi un numero da ${def.min || 0} a ${def.max}${def.unit ? ' (' + def.unit + ')' : ''}`,
+                        without: editing ? `cambiare "${def.label}" (resta com'era)` : `"${def.label}"` });
+                    if (editing && originalExtra && originalExtra[def.key] !== undefined) values[def.key] = originalExtra[def.key];
+                    return;
+                }
+                values[def.key] = Math.round(n * 10) / 10;
+            } else {
+                values[def.key] = raw.slice(0, def.max || 100);
+            }
+        });
+        return values;
+    }
+
+    sameExtra(a, b) {
+        const norm = (x) => JSON.stringify(Object.keys(x || {}).sort().map(k => [k, x[k]]));
+        return norm(a) === norm(b);
+    }
+
     // ===== 🎨 Personalizza (0.8.0) =====
     // Scelte di questo dispositivo, in localStorage "bacheca_prefs" = {largeText, dark, accent}. Diventano attributi
     // di <html> (data-text, data-theme, data-accent) che css/theme.css usa. Lo script in testa a index.html le
@@ -4598,6 +4732,7 @@ class BacheaCalendar {
             title: `${trip ? '✈️ ' : ''}${event.title || 'Evento'}`,
             location: trip ? this.formatTripPlaces(event) : (event.location || ''),
             details: [
+                this.getExtraLines(event).join('\n'), // campi della categoria (0.9.0)
                 event.notes || '',
                 event.link ? `🔗 ${event.link}` : '',
                 trip && event.cost ? `💶 Budget: ${event.cost} € a persona` : '',
@@ -5756,9 +5891,17 @@ class BacheaCalendar {
             // 🧹 Dati rimasti di utenti che non ci sono più (0.7.2)
             const orphans = this.getOrphanReport();
             const cleanupHeader = orphans.total ? `
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#e3f2fd; border:1px solid #90caf9; border-radius:8px; padding:8px 10px; margin-bottom:10px;">
-                    <span style="font-size:0.85rem;">🧹 <b>${orphans.total}</b> ${orphans.total === 1 ? 'dato rimasto che non serve' : 'dati rimasti che non servono'} più<br><span style="color:#555;">${esc(orphans.summary)}</span></span>
-                    <button type="button" class="admin-action" data-action="cleanup" data-uid="" style="background:#1565c0;">🧹 Pulisci</button>
+                <div style="background:#e3f2fd; border:1px solid #90caf9; border-radius:8px; padding:8px 10px; margin-bottom:10px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <span style="font-size:0.85rem;">🧹 <b>${orphans.total}</b> ${orphans.total === 1 ? 'dato rimasto che non serve' : 'dati rimasti che non servono'} più<br><span style="color:#555;">${esc(orphans.summary)}</span></span>
+                        <button type="button" class="admin-action" data-action="cleanup" data-uid="" style="background:#1565c0;">🧹 Pulisci</button>
+                    </div>
+                    <details class="cleanup-details" style="margin-top:6px; font-size:0.82rem;">
+                        <summary style="cursor:pointer; color:#1565c0; font-weight:600;">Vedi cosa viene tolto (${orphans.details.length})</summary>
+                        <ul style="margin:6px 0 0; padding-left:4px; list-style:none; max-height:260px; overflow-y:auto;">
+                            ${orphans.details.map(d => `<li style="padding:4px 0; border-top:1px solid #bbdefb;">${d.icon} ${esc(d.text)}</li>`).join('')}
+                        </ul>
+                    </details>
                 </div>` : '';
             const pendingHeader = cleanupHeader + (pendingCount ? `
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#fff8e1; border:1px solid #ffcc80; border-radius:8px; padding:8px 10px; margin-bottom:10px;">
@@ -6071,12 +6214,27 @@ class BacheaCalendar {
         if (!this.isAdmin || !uid || uid === this.userId) return;
         const user = ((this.adminData || {}).users || {})[uid] || {};
         const name = user.name || 'questo utente';
-        const owned = Object.values(this.events || {}).filter(e => e && e.creatorId === uid).length
-            + Object.values(this.proposals || {}).filter(p => p && p.creatorId === uid).length;
+        // Cosa si toglie e cosa passa a me, con i nomi (0.8.1: prima solo "N tra eventi, viaggi e proposte")
+        const details = [{ icon: '👤', text: `Profilo e nome «${user.name || '?'}», approvazione, statistiche, presenze, nuvoletta, letture delle chat, errori` }];
+        Object.values(this.events || {}).forEach(e => {
+            if (!e || !e.id) return;
+            if (e.participants && e.participants[uid] && e.creatorId !== uid) details.push({ icon: '🙋', text: `Iscrizione a ${this.describeItem(e)}` });
+        });
+        Object.values(this.proposals || {}).forEach(p => {
+            if (!p || !p.id) return;
+            Object.entries(p.votes || {}).forEach(([key, voters]) => {
+                if (voters && voters[uid]) details.push({ icon: '👍', text: `Voto su «${p.title}» per ${this.formatProposalOption(key, true)}` });
+            });
+        });
+        Object.values(this.events || {}).forEach(e => {
+            if (e && e.creatorId === uid) details.push({ icon: '🔁', text: `${this.isTrip(e) ? 'Viaggio' : 'Evento'} ${this.describeItem(e)}: resta e passa a te` });
+        });
+        Object.values(this.proposals || {}).forEach(p => {
+            if (p && p.creatorId === uid) details.push({ icon: '🔁', text: `Proposta «${p.title}»: resta e passa a te` });
+        });
         const ok = await this.showConfirmDialog(
             `Eliminare ${name} (@${user.username || '?'})?\n\n` +
-            `Vengono cancellati il profilo, il nome, le statistiche, le iscrizioni agli eventi e i voti.\n` +
-            (owned ? `${owned} tra eventi, viaggi e proposte creati da ${name} restano e passano a te.\n` : '') +
+            `${this.formatDetailLines(details, 15)}\n\n` +
             `I messaggi in chat restano.\n\nNon si può annullare. Dopo, cancella l'account anche dalla console di Firebase (Authentication).`,
             '🗑️ Elimina', '#c62828');
         if (!ok) return;
@@ -6091,58 +6249,114 @@ class BacheaCalendar {
         }
     }
 
+    // Come chiamare nella pagina Amministrazione un evento o una proposta: "Titolo" (sab 5 dic)
+    describeItem(item) {
+        if (!item) return 'qualcosa che non c\'è più';
+        const when = item.date ? ` (${this.isTrip(item) ? this.formatTripRange(item) : this.formatDateKey(item.date, true)})` : '';
+        return `«${item.title || 'senza titolo'}»${when}`;
+    }
+
+    // Un account senza profilo: niente nome, ma dalle statistiche si riconosce (ultimo accesso, dispositivo)
+    describeLostUser(uid) {
+        const s = ((this.adminData || {}).stats || {})[uid] || {};
+        const bits = [];
+        if (s.lastActiveAt) bits.push(`ultimo accesso ${new Date(s.lastActiveAt).toLocaleDateString('it-IT')}`);
+        if (s.device) bits.push(s.device);
+        return `utente cancellato ${String(uid).slice(0, 6)}…${bits.length ? ` (${bits.join(' · ')})` : ''}`;
+    }
+
     // Dati di account che non hanno più un profilo (cancellati da Authentication prima della 0.7.2, utenti di prova)
-    // e letture del vecchio formato chatReadStatus/{evento}/{utente}
+    // e letture del vecchio formato chatReadStatus/{evento}/{utente}.
+    // details = l'elenco leggibile di cosa si toglie (0.8.1: prima c'erano solo i numeri)
     getOrphanReport() {
         const data = this.adminData || {};
         const users = data.users || {};
         const known = (uid) => !!users[uid];
-        const empty = { total: 0, summary: '', uids: [], content: {} };
+        const empty = { total: 0, summary: '', uids: [], content: {}, details: [] };
         if (Object.keys(users).length === 0) return empty; // senza elenco utenti non si tocca niente
         const uids = new Set();
         const counts = {};
-        const count = (label) => { counts[label] = (counts[label] || 0) + 1; };
+        const count = (label, n = 1) => { counts[label] = (counts[label] || 0) + n; };
+        const details = [];
+        // Per ogni account senza profilo: tutto quello che ha lasciato, in una riga
+        const lost = {}; // uid -> [pezzi]
+        const addLost = (uid, piece) => { (lost[uid] = lost[uid] || []).push(piece); };
         [['stats', 'statistiche'], ['presence', 'presenze'], ['bubbles', 'nuvolette'], ['chatReadStatus', 'letture chat'],
          ['approved', 'approvazioni'], ['errors', 'errori'], ['blocked', 'blocchi']].forEach(([node, label]) => {
-            Object.keys(data[node] || {}).forEach(uid => {
-                if (!known(uid)) { uids.add(`${node}/${uid}`); count(label); }
+            Object.entries(data[node] || {}).forEach(([uid, value]) => {
+                if (known(uid)) return;
+                uids.add(`${node}/${uid}`);
+                count(label);
+                const n = value && typeof value === 'object' ? Object.keys(value).length : 0;
+                const piece = {
+                    stats: 'statistiche', presence: `${n} ${n === 1 ? 'presenza' : 'presenze'}`, bubbles: 'nuvoletta',
+                    chatReadStatus: `${n} ${n === 1 ? 'lettura' : 'letture'} di chat`, approved: 'approvazione',
+                    errors: `${n} ${n === 1 ? 'errore' : 'errori'}`, blocked: 'blocco'
+                }[node];
+                addLost(uid, piece);
             });
         });
         Object.entries(data.names || {}).forEach(([key, uid]) => {
-            if (!known(uid)) { uids.add(`names/${key}`); count('nomi prenotati'); }
+            if (!known(uid)) { uids.add(`names/${key}`); count('nomi prenotati'); addLost(uid, `nome prenotato «${key}»`); }
+        });
+        Object.entries(lost).forEach(([uid, pieces]) => {
+            // Il vecchio formato chatReadStatus/{evento}/{utente}: la "persona" è in realtà un evento
+            const oldFormat = /^evt_/.test(uid);
+            details.push({ icon: '👻', text: oldFormat
+                ? `Letture chat nel vecchio formato dell'evento ${uid.slice(0, 18)}… (non più usate)`
+                : `${this.describeLostUser(uid)}: ${pieces.join(', ')}` });
         });
         // Letture di utenti che ci sono, ma di eventi/proposte che non esistono più (cancellati prima della 0.7.2):
         // le toglie anche la pulizia di quell'utente, ma solo quando riapre l'app
         Object.entries(data.chatReadStatus || {}).forEach(([uid, reads]) => {
             if (!known(uid)) return;
+            let n = 0;
             Object.keys(reads || {}).forEach(id => {
-                if (!(this.events || {})[id] && !(this.proposals || {})[id]) { uids.add(`chatReadStatus/${uid}/${id}`); count('letture di chat finite'); }
+                if (!(this.events || {})[id] && !(this.proposals || {})[id]) { uids.add(`chatReadStatus/${uid}/${id}`); count('letture di chat finite'); n++; }
             });
+            if (n) details.push({ icon: '💬', text: `${users[uid].name || '?'}: ${n} ${n === 1 ? 'lettura' : 'letture'} di chat di eventi o proposte che non ci sono più` });
         });
         const content = {};
         Object.values(this.events || {}).forEach(event => {
             if (!event || !event.id) return;
             Object.keys(event.participants || {}).forEach(uid => {
-                if (!known(uid)) { content[`events/${event.id}/participants/${uid}`] = null; count('iscrizioni'); }
+                if (!known(uid)) {
+                    content[`events/${event.id}/participants/${uid}`] = null; count('iscrizioni');
+                    details.push({ icon: '🙋', text: `Iscrizione di un ${this.describeLostUser(uid)} a ${this.describeItem(event)}` });
+                }
             });
-            if (event.creatorId && !known(event.creatorId)) { content[`events/${event.id}/creatorId`] = this.userId; count('eventi senza creatore'); }
+            if (event.creatorId && !known(event.creatorId)) {
+                content[`events/${event.id}/creatorId`] = this.userId; count('eventi senza creatore');
+                details.push({ icon: '🔁', text: `${this.isTrip(event) ? 'Viaggio' : 'Evento'} ${this.describeItem(event)} senza creatore: passa a te (non si cancella)` });
+            }
         });
         Object.values(this.proposals || {}).forEach(proposal => {
             if (!proposal || !proposal.id) return;
             Object.entries(proposal.votes || {}).forEach(([key, voters]) => {
                 Object.keys(voters || {}).forEach(uid => {
-                    if (!known(uid)) { content[`proposals/${proposal.id}/votes/${key}/${uid}`] = null; count('voti'); }
+                    if (!known(uid)) {
+                        content[`proposals/${proposal.id}/votes/${key}/${uid}`] = null; count('voti');
+                        details.push({ icon: '👍', text: `Voto di un ${this.describeLostUser(uid)} su «${proposal.title}» per ${this.formatProposalOption(key, true)}` });
+                    }
                 });
             });
             if (proposal.creatorId && !known(proposal.creatorId)) {
                 content[`proposals/${proposal.id}/creatorId`] = this.userId;
                 content[`proposals/${proposal.id}/creatorName`] = (this.userName || '').slice(0, 10);
                 count('proposte senza creatore');
+                details.push({ icon: '🔁', text: `Proposta «${proposal.title}» senza creatore: passa a te (non si cancella)` });
             }
         });
         const total = Object.values(counts).reduce((a, b) => a + b, 0);
         const summary = Object.entries(counts).map(([label, n]) => `${n} ${label}`).join(' · ');
-        return { total, summary, uids: [...uids], content };
+        return { total, summary, uids: [...uids], content, details };
+    }
+
+    // Elenco per le conferme: al massimo max righe, poi "… e altre N"
+    formatDetailLines(details, max = 12) {
+        const lines = details.slice(0, max).map(d => `${d.icon} ${d.text}`);
+        if (details.length > max) lines.push(`… e altre ${details.length - max} (le vedi tutte nel riquadro 🧹)`);
+        return lines.join('\n');
     }
 
     async adminCleanupOrphans() {
@@ -6150,7 +6364,8 @@ class BacheaCalendar {
         const report = this.getOrphanReport();
         if (!report.total) return;
         const ok = await this.showConfirmDialog(
-            `Togliere i dati rimasti che non servono più (di utenti cancellati o di eventi che non ci sono più)?\n${report.summary}\n\n` +
+            `Togliere i dati rimasti che non servono più (di utenti cancellati o di eventi che non ci sono più)?\n\n` +
+            `${this.formatDetailLines(report.details)}\n\n` +
             `Eventi, viaggi e proposte senza creatore passano a te. Non si può annullare.`, '🧹 Pulisci', '#1565c0');
         if (!ok) return;
         const main = {};
@@ -6235,6 +6450,7 @@ class BacheaCalendar {
         show('deleteNoteBtn', canEdit);
         const onEventTab = document.getElementById('edit-evento-tab').classList.contains('active');
         show('saveEditBtn', canEdit && onEventTab);
+        this.renderExtraFields('edit', this.selectedColor); // campi della categoria: modificabili o sola lettura
         if (!canEdit) {
             this.closeEditImagePanel();
             this.closeCategorySelects();
@@ -6794,6 +7010,7 @@ class BacheaCalendar {
         this.renderEditParticipants();
 
         // Set colore - mantieni il colore originale come default
+        this.resetExtraFields('edit', note.extra); // campi della categoria salvati (0.9.0)
         this.selectedColor = note.color || 'color-yellow';
         const colorRadio = document.querySelector(`input[name="editEventColor"][data-color="${CSS.escape(this.selectedColor || '')}"]`);
         if (colorRadio) {
@@ -7163,6 +7380,8 @@ class BacheaCalendar {
         });
         const pendingImage = this.pendingImageUrlProblem('editImageUrl', 'editImageUrlInputContainer', 'editImagePanel', 'cambiare l\'immagine');
         if (pendingImage) optional.push(pendingImage);
+        const originalExtra = (this.editOriginal && this.editOriginal.extra) || {};
+        const extra = this.readExtraFields('edit', this.selectedColor, optional, originalExtra); // campi della categoria (0.9.0)
         if (!await this.checkFormFields(required, optional, 'salvare')) return;
         document.getElementById('editImageUrl').value = '';
 
@@ -7178,6 +7397,7 @@ class BacheaCalendar {
         };
         // Solo ciò che è stato cambiato in questo modulo (vedi keepChangedFields)
         const changed = this.keepChangedFields(fields, this.editOriginal, { fee: 0, color: 'color-yellow' });
+        if (!this.sameExtra(extra, originalExtra)) changed.extra = Object.keys(extra).length ? extra : null;
         if (isMoving) changed.date = newDateKey;
         if (!Object.keys(changed).length) {
             this.closeEditModal();
@@ -7664,6 +7884,7 @@ class BacheaCalendar {
         this.closeProposalImagePanel();
         document.getElementById('proposalImage').value = '';
         document.getElementById('proposalImageTools').style.display = 'block';
+        this.resetExtraFields('proposal'); // campi della categoria vuoti (0.9.0)
         this.updateCategoryDisplay('proposalCategorySelect');
         this.closeCategorySelects();
         document.getElementById('proposalModalTitle').textContent = '🗳️ Nuovo evento senza data';
@@ -7698,6 +7919,7 @@ class BacheaCalendar {
         this.renderProposalLink(proposal.link || '');
         const colorRadio = document.querySelector(`input[name="proposalColor"][data-color="${CSS.escape(proposal.color || 'color-neutral')}"]`);
         if (colorRadio) colorRadio.checked = true;
+        this.resetExtraFields('proposal', proposal.extra); // campi della categoria salvati (0.9.0)
         this.updateCategoryDisplay('proposalCategorySelect');
         this.closeCategorySelects();
 
@@ -7720,7 +7942,7 @@ class BacheaCalendar {
         document.getElementById('proposalTitle').focus();
     }
 
-    saveProposalEdit(title, fee, color, link) {
+    saveProposalEdit(title, fee, color, link, extra = null) {
         const proposalId = this.editingProposalId;
         const proposal = this.proposals[proposalId];
         if (!proposal || !this.canManageProposal(proposal)) return;
@@ -7737,6 +7959,8 @@ class BacheaCalendar {
         // Solo ciò che è stato cambiato in questo modulo (vedi keepChangedFields)
         const changedFields = this.keepChangedFields(fields, this.proposalEditOriginal, { fee: 0, color: 'color-neutral' });
         Object.keys(fields).forEach(key => { if (!(key in changedFields)) delete fields[key]; });
+        const originalExtra = (this.proposalEditOriginal && this.proposalEditOriginal.extra) || {};
+        if (extra && !this.sameExtra(extra, originalExtra)) fields.extra = Object.keys(extra).length ? extra : null;
 
         let imageSaved = Promise.resolve();
         if (this.proposalImageData) {
@@ -7792,6 +8016,9 @@ class BacheaCalendar {
         const pendingImage = this.pendingImageUrlProblem('proposalImageUrl', 'proposalImageUrlInputContainer', 'proposalImagePanel',
             editing ? 'cambiare l\'immagine' : 'l\'immagine di quell\'indirizzo');
         if (pendingImage) optional.push(pendingImage);
+        const proposalColorNow = document.querySelector('input[name="proposalColor"]:checked');
+        const extra = this.readExtraFields('proposal', proposalColorNow ? proposalColorNow.dataset.color : 'color-neutral', optional,
+            editing ? (editing.extra || {}) : undefined); // campi della categoria (0.9.0)
         if (!await this.checkFormFields(required, optional, editing ? 'salvare' : 'creare la proposta')) return;
         document.getElementById('proposalImageUrl').value = '';
         if (firstDate && !this.isFutureDateKey(firstDate)) firstDate = '';
@@ -7800,7 +8027,7 @@ class BacheaCalendar {
             const editColor = document.querySelector('input[name="proposalColor"]:checked');
             this.saveProposalEdit(title, fee.error ? (editing && editing.fee) || 0 : fee.value,
                 editColor ? editColor.dataset.color : 'color-neutral',
-                link.error ? (editing && editing.link) || '' : link.value);
+                link.error ? (editing && editing.link) || '' : link.value, extra);
             return;
         }
 
@@ -7820,6 +8047,7 @@ class BacheaCalendar {
             creatorName: (this.userName || '').slice(0, 10), // regola: al massimo 10 caratteri (i nomi vecchi possono essere più lunghi)
             createdAt: Date.now()
         };
+        if (Object.keys(extra).length) proposal.extra = extra;
         // Chi crea non vota in automatico: magari non può esserci
         if (firstDate) {
             const firstKey = this.proposalOptionKey(firstDate, document.getElementById('proposalTime').value);
@@ -7903,6 +8131,7 @@ class BacheaCalendar {
         if (proposal.time) details.push(`🕐 ${this.escapeHtml(proposal.time)}`);
         if (proposal.location) details.push(`📍 ${this.escapeHtml(proposal.location)}`);
         details.push(`💶 ${this.formatFee(proposal.fee)}`);
+        this.getExtraLines(proposal).forEach(line => details.push(this.escapeHtml(line))); // campi della categoria (0.9.0)
         const proposalUrl = this.safeLink(proposal.link);
         if (proposalUrl) {
             details.push(`🌐 <a href="${this.escapeHtml(proposalUrl)}" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: underline;">Vai sul sito</a>`);
@@ -8089,6 +8318,7 @@ class BacheaCalendar {
                 color: fresh.color || 'color-neutral',
                 link: fresh.link || '',
                 imageVersion: fresh.imageVersion || null, // Stesso id: eventImages/{id} resta collegata
+                extra: fresh.extra || null, // campi della categoria (0.9.0)
                 participants: participants,
                 creatorId: fresh.creatorId || this.userId,
                 createdAt: Date.now(),
@@ -8314,6 +8544,55 @@ BacheaCalendar.ACCENTS = [
 ];
 // Con il tema scuro il colore principale è solo il nero (css/theme.css, html[data-theme="dark"])
 BacheaCalendar.DARK_ACCENT = { id: 'nero', name: 'Nero', colors: ['#3d4157', '#0b0c10'], bar: '#12131b' };
+// 🏷️ Campi della categoria (0.9.0): tutti facoltativi. key = nome nel gruppo `extra` (solo lettere, ≤20: regola);
+// type text (max caratteri, ≤200 per la regola) / number (min–max, una cifra decimale; regola: 0–99999) /
+// select (options) / time (HH:MM). list = si vede anche nella vista Lista; wide = occupa tutta la riga
+BacheaCalendar.EXTRA_FIELDS = (() => {
+    const reserve = ['Da prenotare', 'Prenotato'];
+    const tickets = ['Biglietti da prendere', 'Biglietti presi', 'Alla cassa'];
+    return {
+        'color-orange': [ // 🏞️ Escursioni
+            { key: 'elevation', icon: '⛰️', label: 'Dislivello', type: 'number', min: 0, max: 9999, unit: 'm', placeholder: '650', list: true },
+            { key: 'length', icon: '📏', label: 'Lunghezza', type: 'number', min: 0, max: 999, unit: 'km', placeholder: '12', list: true },
+            { key: 'duration', icon: '⏱️', label: 'Durata', type: 'number', min: 0, max: 48, unit: 'ore', placeholder: '5' },
+            { key: 'difficulty', icon: '🥾', label: 'Difficoltà', type: 'select', options: ['Facile', 'Media', 'Difficile', 'Per esperti'], list: true }
+        ],
+        'color-yellow': [ // 🍽️ Cena
+            { key: 'cuisine', icon: '🍴', label: 'Tipo di cucina', type: 'text', max: 50, placeholder: 'Es: pizzeria, pesce', list: true },
+            { key: 'booking', icon: '📞', label: 'Prenotazione', type: 'select', options: reserve, list: true },
+            { key: 'bookedBy', icon: '👤', label: 'A nome di', type: 'text', max: 40, placeholder: 'Es: Rossi' },
+            { key: 'menu', icon: '🥗', label: 'Menù', type: 'select', options: ['Menù fisso', 'Alla carta'] }
+        ],
+        'color-pink': [ // 👥 Discoteca
+            { key: 'dresscode', icon: '👗', label: 'Dress code', type: 'text', max: 60, placeholder: 'Es: elegante', list: true },
+            { key: 'dj', icon: '🎧', label: 'Serata / DJ', type: 'text', max: 80, placeholder: 'Es: anni 90' },
+            { key: 'entry', icon: '🎫', label: 'Ingresso', type: 'select', options: ['In lista', 'Tavolo', 'Ingresso libero'], list: true },
+            { key: 'entryBy', icon: '🕐', label: 'Entrare entro le', type: 'time' }
+        ],
+        'color-green': [ // ⛹️ Sport
+            { key: 'sport', icon: '🏅', label: 'Sport', type: 'text', max: 40, placeholder: 'Es: calcetto, padel', list: true },
+            { key: 'players', icon: '👥', label: 'Giocatori che servono', type: 'number', min: 1, max: 99, placeholder: '10',
+              format: (text) => `servono ${text}`, list: true },
+            { key: 'booking', icon: '🏟️', label: 'Campo', type: 'select', options: reserve, list: true }
+        ],
+        'color-blue': [ // 🎮 Cinema
+            { key: 'film', icon: '🎬', label: 'Film', type: 'text', max: 80, placeholder: 'Es: titolo del film', list: true, wide: true },
+            { key: 'language', icon: '🗣️', label: 'Lingua', type: 'select', options: ['Italiano', 'Originale', 'Originale con sottotitoli'] },
+            { key: 'booking', icon: '🎟️', label: 'Biglietti', type: 'select', options: tickets, list: true }
+        ],
+        'color-purple': [ // 🎵 Concerti
+            { key: 'artist', icon: '🎤', label: 'Artista', type: 'text', max: 80, placeholder: 'Es: nome della band', list: true, wide: true },
+            { key: 'gates', icon: '🚪', label: 'Apertura cancelli', type: 'time' },
+            { key: 'booking', icon: '🎟️', label: 'Biglietti', type: 'select', options: tickets, list: true }
+        ],
+        'color-teal': [ // 🎭 Teatro
+            { key: 'show', icon: '🎭', label: 'Spettacolo', type: 'text', max: 80, placeholder: 'Es: titolo dello spettacolo', list: true, wide: true },
+            { key: 'seats', icon: '💺', label: 'Posti', type: 'text', max: 40, placeholder: 'Es: platea, fila 5' },
+            { key: 'duration', icon: '⏱️', label: 'Durata', type: 'number', min: 0, max: 12, unit: 'ore', placeholder: '2' },
+            { key: 'booking', icon: '🎟️', label: 'Biglietti', type: 'select', options: tickets, list: true }
+        ]
+    };
+})();
 
 // Inizializza il calendario
 let bacheaInstance = null;

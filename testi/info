@@ -42,6 +42,11 @@
    • Compila i campi:
       - Nome evento e Data: obbligatori
       - Ora, Luogo, Categoria, 💶 Quota (vuota = Gratis) e Note: facoltativi
+   • 🏷️ Dettagli della categoria: scelta la categoria compaiono i suoi campi,
+     tutti facoltativi (escursioni: dislivello, lunghezza, difficoltà…;
+     cena: tipo di cucina, prenotazione…; concerti: artista, biglietti…).
+     Il riquadro si apre e si chiude toccando il titolo.
+     I più utili si vedono anche nella Lista
    • Immagine: tocca "✏️ Modifica immagine"
       - "Carica Img" per scegliere una foto, poi ritagliala e premi "✅ Salva Crop"
       - "URL Img" per usare l'indirizzo di un'immagine, poi premi ✅

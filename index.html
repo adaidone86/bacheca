@@ -323,6 +323,23 @@
         .proposals-box .ps-voted { color: #2e7d32; font-weight: 600; }
         .proposals-box .ps-tovote { color: #e65100; font-weight: 600; }
         .proposals-box .proposal-badge { position: absolute; top: -9px; right: -6px; background: #f44336; color: #fff; border-radius: 10px; padding: 1px 7px; font-size: 0.72rem; font-weight: bold; white-space: nowrap; }
+        /* 🏷️ Campi della categoria (0.9.0): due per riga, quelli lunghi su tutta la riga */
+        .extra-fields:empty { display: none; }
+        .extra-fields { margin: 4px 0 10px; padding: 10px 10px 2px; border-radius: 10px; background: rgba(255,255,255,0.14); }
+        .extra-fields .extra-title { color: #fff; font-weight: 700; font-size: 0.9rem; margin-bottom: 8px; cursor: pointer; list-style: none; user-select: none; }
+        .extra-fields .extra-title::-webkit-details-marker { display: none; }
+        .extra-fields .extra-title::after { content: '▸'; float: right; transition: transform 0.2s; }
+        .extra-fields details[open] > .extra-title::after { transform: rotate(90deg); }
+        .extra-fields .extra-title span { font-weight: 400; opacity: 0.8; font-size: 0.8rem; }
+        .extra-fields .extra-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 10px; }
+        .extra-fields .extra-field.wide { grid-column: 1 / -1; }
+        .extra-fields .extra-field { margin-bottom: 8px; }
+        .extra-fields .extra-input { position: relative; }
+        .extra-fields .extra-input input, .extra-fields .extra-input select { width: 100%; box-sizing: border-box; }
+        .extra-fields .extra-input select { height: 40px; padding: 0 8px; border: 2px solid #eee; border-radius: 8px; font-size: 0.95rem; background: #fff; color: #333; }
+        .extra-fields .extra-unit { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #666; pointer-events: none; font-size: 0.85rem; }
+        .extra-fields .extra-input input[inputmode="decimal"] { padding-right: 40px; }
+        .event-extra { font-size: 0.85rem; }
         /* Pulsante tondo "+" della lista (0.7.2): fisso in basso a destra, sotto i popup (.modal ha z-index 1000) */
         /* Arancione con bordo bianco e "+" bianco disegnato col testo (non l'emoji ➕, che era viola su viola):
            si stacca sia dallo sfondo viola sia dalle schede bianche */
@@ -566,6 +583,9 @@
                             <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #666; pointer-events: none;">€</span>
                         </div>
                     </div>
+
+                    <!-- Campi della categoria (0.9.0): si riempie da solo quando si sceglie la categoria (renderExtraFields) -->
+                    <div class="extra-fields" id="eventExtraFields"></div>
 
                     <div class="form-group">
                         <label for="eventNotes">📝 Note aggiuntive</label>
@@ -849,6 +869,9 @@
                         <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #666; pointer-events: none;">€</span>
                     </div>
                 </div>
+
+                <!-- Campi della categoria (0.9.0): si riempie da solo quando si sceglie la categoria (renderExtraFields) -->
+                <div class="extra-fields" id="proposalExtraFields"></div>
 
                 <div class="form-group">
                     <label for="proposalNotes">📝 Note aggiuntive</label>
@@ -1202,6 +1225,9 @@
                             <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #666; pointer-events: none;">€</span>
                         </div>
                     </div>
+
+                    <!-- Campi della categoria (0.9.0): si riempie da solo quando si sceglie la categoria (renderExtraFields) -->
+                    <div class="extra-fields" id="editExtraFields"></div>
 
                     <div class="form-group">
                         <label for="editNotes">📝 Note aggiuntive</label>

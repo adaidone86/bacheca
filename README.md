@@ -121,12 +121,14 @@ Le regole sono in [firebase/database.rules.json](firebase/database.rules.json): 
 users/{uid}: {username, name, createdAt}            names/{nome}: uid (nomi unici)
 approved/{uid}: true    roles/{uid}: "admin"    blocked/{uid}: true
 events/{id}: {id, date, title, time, location, notes, fee, color, link, imageVersion, creatorId, createdAt,
-              participants/{uid}: true,
+              participants/{uid}: true, endAt (fine, numero: pulizia giornaliera),
+              extra/{chiave}: testo ≤200 o numero 0–99999 (campi della categoria, 0.9.0: elenco in
+                             BacheaCalendar.EXTRA_FIELDS in script.js),
               viaggi: type: "trip", endDate, origin, destination, cost, maxParticipants}
 eventImages/{id}: "data:image/jpeg;base64,..."       (copertina degli eventi)
 eventChats/{id}/messages/{msg}: {deviceId, name, text, timestamp}   (eventi e proposte)
 chatReadStatus/{uid}/{id}: {lastReadTimestamp}
-proposals/{id}: {id, title, …, creatorId, creatorName, createdAt,
+proposals/{id}: {id, title, …, extra/{chiave}, creatorId, creatorName, createdAt,
                  dateOptions/{data | data_ora | partenza~ritorno}: {addedBy, addedById, createdAt},
                  votes/{stessa chiave}/{uid}: {name, deviceId},
                  viaggi senza data: type: "trip", origin, destination, days, cost, maxParticipants}

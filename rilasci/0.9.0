@@ -1,0 +1,22 @@
+🆕 Versione 0.9.0
+
+✨ NOVITÀ
+
+   🏷️ Ogni categoria ha i suoi dettagli
+      • Quando crei un evento o un evento senza data e scegli
+        la categoria, compare il riquadro "🏷️ Dettagli", già aperto:
+        se non ti serve, chiudilo toccando il titolo.
+        Quando apri un evento, è aperto solo se ci sono dettagli scritti.
+        Dentro trovi i campi adatti, tutti facoltativi:
+      • 🏞️ Escursioni: dislivello, lunghezza, durata, difficoltà
+      • 🍽️ Cena: tipo di cucina, prenotazione, a nome di, menù
+      • 👥 Discoteca: dress code, serata / DJ, ingresso,
+        entrare entro le
+      • ⛹️ Sport: sport, giocatori che servono, campo
+      • 🎮 Cinema: film, lingua, biglietti
+      • 🎵 Concerti: artista, apertura cancelli, biglietti
+      • 🎭 Teatro: spettacolo, posti, durata, biglietti
+      • Nella Lista vedi subito i più utili
+        (per esempio "⛰️ 650 m · 📏 12 km · 🥾 Media")
+      • Quando una data viene fissata, i dettagli passano all'evento,
+        e finiscono anche nel calendario del telefono

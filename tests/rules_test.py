@@ -240,6 +240,9 @@ try:
     check('Proposta con creatorName di 11 caratteri', 'bloccato', A, 'PUT', f'proposals/{pid}/creatorName', 'X' * 11)
     check('Proposta con titolo di 101 caratteri', 'bloccato', A, 'PUT', f'proposals/{pid}/title', 'T' * 101)
     check('Proposta con campo sconosciuto', 'bloccato', A, 'PUT', f'proposals/{pid}/hack', 'x')
+    check('A mette i campi della categoria alla sua proposta (0.9.0)', 'permesso', A, 'PATCH', f'proposals/{pid}', {'extra': {'cuisine': 'Pizzeria', 'bookedBy': 'Rossi'}})
+    check('B cambia i campi della categoria della proposta di A', 'bloccato', B, 'PUT', f'proposals/{pid}/extra/bookedBy', 'Bianchi')
+    check('Proposta: campo della categoria troppo lungo', 'bloccato', A, 'PUT', f'proposals/{pid}/extra/bookedBy', 'x' * 201)
     check('A cambia il creatore della proposta', 'bloccato', A, 'PUT', f'proposals/{pid}/creatorId', B['uid'])
     check('B modifica la proposta di A', 'bloccato', B, 'PUT', f'proposals/{pid}/title', 'hack')
     opt = lambda u: {'addedBy': 'Prova', 'addedById': u['uid'], 'createdAt': now}
@@ -392,6 +395,14 @@ try:
         check('Admin elimina la proposta di A', 'permesso', ADM, 'PATCH', '', {f'proposals/{qid}': None, f'eventChats/{qid}': None})
     else:
         results.append(('⏭️', 'Prove admin saltate (manca BACHECA_ADMIN_USER / BACHECA_ADMIN_PASS)', '-', '-'))
+
+    # 🏷️ Campi della categoria (0.9.0): gruppo extra {chiave: testo ≤200 o numero 0–99999}
+    check('A mette i campi della categoria al suo evento', 'permesso', A, 'PUT', f'events/{eid}/extra', {'elevation': 650, 'difficulty': 'Media'})
+    check('Campo della categoria con testo di 201 caratteri', 'bloccato', A, 'PUT', f'events/{eid}/extra/difficulty', 'x' * 201)
+    check('Campo della categoria con numero negativo', 'bloccato', A, 'PUT', f'events/{eid}/extra/elevation', -5)
+    check('Campo della categoria con nome non valido', 'bloccato', A, 'PUT', f'events/{eid}/extra/nome_strano', 'x')
+    check("B cambia i campi della categoria dell'evento di A", 'bloccato', B, 'PUT', f'events/{eid}/extra/difficulty', 'Facile')
+    check('A toglie i campi della categoria', 'permesso', A, 'DELETE', f'events/{eid}/extra')
 
     # 🧹 Pulizia giornaliera (0.7.2): chiunque cancella ciò che è davvero scaduto (endAt / at < ora del server)
     DAY = 86400000
