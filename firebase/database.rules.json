@@ -275,6 +275,9 @@
           ".validate": false
         }
       },
+      "christmas": {
+        ".validate": "newData.isBoolean()"
+      },
       "title": {
         "line1": {
           ".validate": "newData.isString() && newData.val().length <= 60"

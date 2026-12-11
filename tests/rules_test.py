@@ -315,6 +315,7 @@ try:
     check('B legge le impostazioni', 'permesso', B, 'GET', 'settings')
     check('B scrive un avviso a tutti', 'bloccato', B, 'PUT', 'settings/announcement', {'text': 'hack', 'updatedAt': now})
     check('B cambia il titolo', 'bloccato', B, 'PUT', 'settings/title', {'line1': 'hack'})
+    check('B accende il tema natalizio (0.9.2)', 'bloccato', B, 'PUT', 'settings/christmas', True)
     check('B aggiorna le proprie statistiche', 'permesso', B, 'PATCH', f'stats/{B["uid"]}',
           {'opens': 3, 'lastActiveAt': now, 'firstSeenAt': now, 'days/2099-01-01': True, 'messagesSent': 2})
     check('Statistica negativa', 'bloccato', B, 'PUT', f'stats/{B["uid"]}/opens', -1)
@@ -379,6 +380,9 @@ try:
         check('Admin pubblica un avviso', 'permesso', ADM, 'PUT', 'settings/announcement', {'text': 'Prova avviso', 'updatedAt': now})
         check('Avviso di 201 caratteri', 'bloccato', ADM, 'PUT', 'settings/announcement', {'text': 'A' * 201, 'updatedAt': now})
         check('Admin toglie l\'avviso', 'permesso', ADM, 'DELETE', 'settings/announcement')
+        check('Admin accende il tema natalizio', 'permesso', ADM, 'PUT', 'settings/christmas', True)
+        check('Tema natalizio non sì/no', 'bloccato', ADM, 'PUT', 'settings/christmas', 'sì')
+        check('Admin spegne il tema natalizio', 'permesso', ADM, 'DELETE', 'settings/christmas')
         check('Admin blocca sé stesso', 'bloccato', ADM, 'PUT', f'blocked/{ADM["uid"]}', True)
         check('Admin si cambia il ruolo', 'bloccato', ADM, 'PUT', f'roles/{ADM["uid"]}', 'user')
         check('Admin blocca B', 'permesso', ADM, 'PUT', f'blocked/{B["uid"]}', True)

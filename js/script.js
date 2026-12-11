@@ -4125,6 +4125,54 @@ class BacheaCalendar {
     }
 
     // Elenco di sezioni con la freccetta ▸/▾ (Modo d'uso e Info): aprendone una, le altre si chiudono
+    // Testi di News e Modo d'uso (0.9.1): nei file le righe sono spezzate a mano (~70 caratteri) e sul telefono
+    // venivano spezzate di nuovo, con righe corte e frastagliate. Qui le righe che continuano un punto elenco
+    // (stesso rientro del testo dopo "•" o "-") vengono riunite e il telefono va a capo da solo; i punti elenco
+    // hanno il rientro "appeso" (le righe successive partono sotto al testo, non sotto al pallino)
+    renderFlowText(text) {
+        const box = document.createElement('div');
+        box.className = 'flow-text';
+        const lines = [];
+        let open = null; // ultimo punto elenco a cui si possono attaccare le righe che seguono
+        String(text || '').split(/\r?\n/).forEach(raw => {
+            const indent = raw.length - raw.trimStart().length;
+            const trimmed = raw.trim();
+            if (!trimmed) { lines.push(null); open = null; return; }
+            const bullet = /^([•\-–])\s+/.exec(trimmed);
+            if (!bullet && open && indent === open.textStart) {
+                open.text += ' ' + trimmed; // continua la riga di sopra
+                return;
+            }
+            const line = bullet
+                ? { indent, textStart: indent + bullet[0].length, marker: bullet[1], text: trimmed.slice(bullet[0].length) }
+                : { indent, textStart: indent, marker: '', text: trimmed };
+            lines.push(line);
+            open = bullet ? line : null;
+        });
+        lines.forEach(line => {
+            const row = document.createElement('div');
+            if (!line) {
+                row.className = 'flow-gap';
+            } else {
+                row.className = line.marker ? 'flow-line flow-bullet' : 'flow-line';
+                row.style.paddingLeft = `${line.textStart * 0.42}em`;
+                if (line.marker) {
+                    row.style.paddingLeft = `calc(${line.indent * 0.42}em + 0.9em)`; // il pallino sta nel rientro
+                    row.style.textIndent = '-0.9em';
+                    const mark = document.createElement('span');
+                    mark.className = 'flow-mark';
+                    mark.textContent = line.marker;
+                    row.appendChild(mark);
+                    row.appendChild(document.createTextNode(line.text));
+                } else {
+                    row.textContent = line.text;
+                }
+            }
+            box.appendChild(row);
+        });
+        return box;
+    }
+
     renderAccordion(body, items) {
         items.forEach(item => {
             const details = document.createElement('details');
@@ -4132,8 +4180,7 @@ class BacheaCalendar {
             details.open = !!item.open;
             const summary = document.createElement('summary');
             summary.textContent = item.title;
-            const content = document.createElement('div');
-            content.textContent = item.text;
+            const content = this.renderFlowText(item.text);
             details.appendChild(summary);
             details.appendChild(content);
             details.addEventListener('toggle', () => {
@@ -5587,6 +5634,11 @@ class BacheaCalendar {
                     <circle cx="13" cy="7" r="5.5" fill="${color}" stroke="#fff" stroke-width="1.2"/>
                     <g class="presence-eyes-open" fill="#fff"><circle cx="11" cy="6.5" r="0.9"/><circle cx="15" cy="6.5" r="0.9"/></g>
                     <g class="presence-eyes-closed" stroke="#fff" stroke-width="0.9" stroke-linecap="round"><line x1="10" y1="7" x2="12" y2="7"/><line x1="14" y1="7" x2="16" y2="7"/></g>
+                    <g class="presence-hat" aria-hidden="true">
+                        <path d="M7.6 3.4 Q12 -3.6 20.6 -2.6 L18.4 3.4 Z" fill="#d32f2f" stroke="#fff" stroke-width="0.6"/>
+                        <rect x="6.8" y="2.4" width="12.4" height="2.6" rx="1.3" fill="#fff"/>
+                        <circle cx="20.8" cy="-2.6" r="1.7" fill="#fff"/>
+                    </g>
                 </g>
                 <rect x="7.5" y="13.5" width="11" height="13" rx="4.5" fill="${color}" stroke="#fff" stroke-width="1.2"/>
                 <rect x="8" y="25.5" width="4" height="10" rx="2" fill="${color}" stroke="#fff" stroke-width="1"/>
@@ -5856,6 +5908,40 @@ class BacheaCalendar {
         }).catch(() => {});
     }
 
+    // 🎄 Tema natalizio (0.9.2): lo accende e lo spegne solo l'amministratore (settings/christmas = true), vale per
+    // tutti. Gli omini mettono il cappellino di Babbo Natale (.presence-hat, mostrato da html[data-season=christmas])
+    // e dall'alto cade la neve (#snowLayer: fiocchi ❄ con un'animazione CSS, trasparenti ai tocchi, sotto i popup).
+    // Con "riduci movimento" del telefono la neve non c'è, il cappellino sì
+    applyChristmasTheme(on) {
+        const root = document.documentElement;
+        if (on) root.setAttribute('data-season', 'christmas');
+        else root.removeAttribute('data-season');
+        let layer = document.getElementById('snowLayer');
+        if (!on) {
+            if (layer) layer.remove();
+            return;
+        }
+        if (layer) return; // già acceso
+        layer = document.createElement('div');
+        layer.id = 'snowLayer';
+        layer.setAttribute('aria-hidden', 'true');
+        const flakes = window.innerWidth < 600 ? 22 : 40;
+        for (let i = 0; i < flakes; i++) {
+            const flake = document.createElement('span');
+            flake.className = 'snowflake';
+            flake.textContent = Math.random() < 0.5 ? '❄' : '•';
+            const size = 0.6 + Math.random() * 0.9; // em
+            const duration = 9 + Math.random() * 10; // secondi per arrivare in fondo
+            flake.style.left = `${Math.random() * 100}%`;
+            flake.style.fontSize = `${size}em`;
+            flake.style.opacity = (0.5 + Math.random() * 0.5).toFixed(2);
+            flake.style.animationDuration = `${duration.toFixed(1)}s, ${(3 + Math.random() * 3).toFixed(1)}s`;
+            flake.style.animationDelay = `-${(Math.random() * duration).toFixed(1)}s, -${(Math.random() * 3).toFixed(1)}s`; // già sparsi sullo schermo
+            layer.appendChild(flake);
+        }
+        document.body.appendChild(layer);
+    }
+
     // Avviso a tutti (striscia in alto) e titoli modificabili dall'admin
     listenSettings() {
         // Se l'admin blocca questo account mentre è aperto: si ricarica e compare il messaggio di blocco
@@ -5864,6 +5950,7 @@ class BacheaCalendar {
         }, () => {});
         database.ref('settings').on('value', (snapshot) => {
             this.settings = snapshot.val() || {};
+            this.applyChristmasTheme(this.settings.christmas === true); // 🎄 acceso dall'amministratore per tutti
             const banner = document.getElementById('announcementBanner');
             const text = this.settings.announcement && this.settings.announcement.text;
             if (banner) {
@@ -6169,6 +6256,12 @@ class BacheaCalendar {
                 <button type="button" id="adminAnnouncementSave" class="admin-action">💾 Pubblica</button>
                 <button type="button" id="adminAnnouncementClear" class="admin-action">🗑️ Togli</button>
             </div>
+            <h4>🎄 Tema natalizio</h4>
+            <p style="font-size:0.8rem; color:#666; margin:0 0 6px;">Per tutti: gli omini con il cappellino di Babbo Natale e la neve che cade. Resta acceso finché non lo spegni.</p>
+            <div style="display:flex; gap:8px; margin:0 0 16px; align-items:center;">
+                <button type="button" id="adminChristmasToggle" class="admin-action">${s.christmas === true ? '⛔ Spegni' : '🎄 Accendi'}</button>
+                <span style="font-size:0.85rem; color:${s.christmas === true ? '#2e7d32' : '#999'}; font-weight:600;">${s.christmas === true ? 'Acceso' : 'Spento'}</span>
+            </div>
             <h4>🏷️ Titolo della Bacheca</h4>
             <p style="font-size:0.8rem; color:#666; margin:0 0 6px;">Se vuoti si usa il testo del file testi/titolo.</p>
             <input id="adminTitle1" maxlength="60" placeholder="Riga 1" value="${esc(t.line1 || '')}" style="width:100%; box-sizing:border-box; padding:8px; margin-bottom:6px; border:2px solid #eee; border-radius:8px;">
@@ -6187,6 +6280,13 @@ class BacheaCalendar {
         });
         document.getElementById('adminAnnouncementClear').addEventListener('click', () => {
             database.ref('settings/announcement').remove().then(done('Avviso tolto')).catch(fail('Avviso a tutti'));
+        });
+        document.getElementById('adminChristmasToggle').addEventListener('click', () => {
+            const turnOn = !(this.settings && this.settings.christmas === true);
+            const ref = database.ref('settings/christmas');
+            (turnOn ? ref.set(true) : ref.remove())
+                .then(() => { this.showToast(turnOn ? '🎄 Tema natalizio acceso per tutti' : 'Tema natalizio spento', 'info'); this.renderAdminPanel(); })
+                .catch(fail('Tema natalizio'));
         });
         document.getElementById('adminTitleSave').addEventListener('click', () => {
             const title = {

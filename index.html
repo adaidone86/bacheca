@@ -404,7 +404,10 @@
         .release-old summary::-webkit-details-marker { display: none; }
         .release-old summary::before { content: '▸ '; }
         .release-old[open] summary::before { content: '▾ '; }
-        .release-old div { white-space: pre-wrap; margin-top: 6px; }
+        .release-old .flow-text { margin-top: 6px; line-height: 1.45; }
+        .release-old .flow-gap { height: 0.6em; }
+        .release-old .flow-line + .flow-line { margin-top: 2px; }
+        .release-old .flow-mark { display: inline-block; width: 0.9em; text-indent: 0; }
         /* Amministrazione (0.5.0) */
         .announcement-banner { display: none; background: #fff3cd; color: #5d4500; border-bottom: 2px solid #ffb300; padding: 8px 14px; text-align: center; font-weight: 600; font-size: 0.95rem; white-space: pre-wrap; }
         .admin-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
@@ -461,6 +464,16 @@
         .presence-asleep .presence-eyes-open { display: none; }
         .presence-asleep .presence-eyes-closed { display: inline; }
         .presence-head { transform-box: fill-box; transform-origin: 50% 100%; transition: transform 0.4s; }
+        /* 🎄 Tema natalizio (0.9.2): cappellino di Babbo Natale sugli omini e neve che cade */
+        .presence-body { overflow: visible; }
+        .presence-hat { display: none; }
+        html[data-season="christmas"] .presence-hat { display: inline; }
+        #snowLayer { position: fixed; inset: 0; pointer-events: none; z-index: 900; overflow: hidden; }
+        #snowLayer .snowflake { position: absolute; top: -2em; color: #fff; text-shadow: 0 0 3px rgba(0,0,0,0.25); line-height: 1; will-change: transform;
+            animation-name: snow-fall, snow-sway; animation-timing-function: linear, ease-in-out; animation-iteration-count: infinite, infinite; animation-direction: normal, alternate; }
+        @keyframes snow-fall { from { transform: translateY(0); } to { transform: translateY(calc(100vh + 3em)); } }
+        @keyframes snow-sway { from { margin-left: -12px; } to { margin-left: 12px; } }
+        @media (prefers-reduced-motion: reduce) { #snowLayer { display: none; } }
         .presence-asleep .presence-head { transform: rotate(18deg) translateY(1px); }
         .presence-asleep .presence-wave { animation: none; transform: rotate(160deg); }
         .presence-zzz { display: none; position: absolute; left: -6px; top: 0; font-size: 0.7rem; pointer-events: none; z-index: 3; }
