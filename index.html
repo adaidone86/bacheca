@@ -151,8 +151,12 @@
             <div class="days-grid" id="daysGrid"></div>
         </div>
 
+        <!-- Footer (0.9.3), due righe centrate (su telefono la prima va a capo da sola): chi l'ha creata e quando
+             (settembre 2026, primo commit), ultimo aggiornamento e versione. #footerUpdated e #footerVersion
+             li scrive loadVersion -->
         <footer>
-            <p>🪫 Powerd By: adaidone - 🆚 0.0.1</p>
+            <p class="footer-line">Creato da <strong>Antonino Daidone</strong>, Senior Java Developer (10+ anni) · © Settembre 2026</p>
+            <p class="footer-line"><span id="footerUpdated" style="display:none"></span><span id="footerVersion">Versione 0.0.1</span></p>
         </footer>
     </div>
 
@@ -404,6 +408,7 @@
         .release-old summary::-webkit-details-marker { display: none; }
         .release-old summary::before { content: '▸ '; }
         .release-old[open] summary::before { content: '▾ '; }
+        footer .footer-line { margin: 0; line-height: 1.5; text-align: center; }
         .release-old .flow-text { margin-top: 6px; line-height: 1.45; }
         .release-old .flow-gap { height: 0.6em; }
         .release-old .flow-line + .flow-line { margin-top: 2px; }
@@ -505,8 +510,13 @@
         /* Nome sempre visibile sopra la testa, nel colore dell'utente */
         .presence-name { position: absolute; left: 50%; bottom: calc(100% + 2px); transform: translateX(-50%); font-size: 0.7rem; font-weight: 700; line-height: 1.2; padding: 1px 6px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.85); white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,0.25); pointer-events: none; }
         .presence-asleep .presence-name { opacity: 0.6; }
-        /* Telefono: la zona del titolo è stretta; un po' di spazio in più sotto il sottotitolo per omini e nomi */
-        @media (max-width: 767px) { #presenceArea { min-height: 180px !important; } }
+        /* Telefono: sotto il sottotitolo solo lo spazio per una fila di omini con il nome (38 + 18 px); prima era
+           un'altezza fissa di 180 px che lasciava un vuoto e costringeva a scorrere (0.9.3). Meno distanza anche
+           tra la zona del titolo e i pulsanti 🔔 ⚙️ e sotto l'interruttore Calendario/Lista */
+        @media (max-width: 767px) {
+            #presenceArea { min-height: 0 !important; padding-bottom: 56px; }
+            #mainContainer > header { gap: 4px !important; margin-bottom: 16px !important; }
+        }
         .presence-figure.presence-moving { pointer-events: none; }
         .presence-figure.presence-passive { pointer-events: none; opacity: 0.45; }
     </style>
@@ -726,7 +736,7 @@
         <div class="settings-content" style="max-width: 380px; width: 100%;">
             <div id="calendarModalDone" style="display: none; background: #e8f5e9; color: #2e7d32; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; font-weight: 600; font-size: 0.9rem;"></div>
             <div class="settings-header" id="calendarModalTitle">📅 Aggiungere al calendario?</div>
-            <p id="calendarModalText" style="color: #555; font-size: 0.9rem; margin: 0 0 14px; text-align: left;"></p>
+            <p id="calendarModalText" style="color: #555; font-size: 0.9rem; margin: 0 0 14px; text-align: left; white-space: pre-line;"></p>
             <button type="button" id="calendarGoogleBtn" style="width: 100%; padding: 12px; margin-bottom: 8px; border: none; border-radius: 8px; background: #1a73e8; color: white; font-weight: 600; cursor: pointer;">📅 Google Calendar</button>
             <button type="button" id="calendarIcsBtn" style="width: 100%; padding: 12px; margin-bottom: 4px; border: none; border-radius: 8px; background: var(--accent); color: white; font-weight: 600; cursor: pointer;">📅 Altro calendario<br><span style="font-weight: 400; font-size: 0.8rem;">iPhone, Samsung, Outlook…</span></button>
             <label id="calendarRememberRow" style="display: flex; align-items: center; gap: 8px; margin: 10px 2px; font-size: 0.85rem; color: #555; cursor: pointer;">

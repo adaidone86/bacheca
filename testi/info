@@ -232,8 +232,12 @@
    • Spunta "Ricorda la scelta" per avere un pulsante solo le volte dopo
    • Dentro ogni evento a cui partecipi, in 👥 Partecipanti, c'è
      "📅 Aggiungi al mio calendario" per farlo quando vuoi
-   • Se cambi data, ora o luogo di un evento che avevi aggiunto,
-     la Bacheca ti propone di aggiungere la versione nuova
+   • Se cambiano la data o l'ora di un evento a cui partecipi:
+      - se l'avevi già messo nel calendario, ti propone di aggiornarlo
+        (con "Altro calendario" viene sostituito, su Google Calendar
+        va cancellato quello vecchio)
+      - se non c'era, ti propone di aggiungerlo
+   • Se cambiano solo note, luogo, titolo o dettagli non chiede niente
    • Con "Non posso più" ti ricorda di toglierlo dal calendario:
      la Bacheca non può toglierlo da sola
 

@@ -1179,13 +1179,22 @@ class BacheaCalendar {
     }
 
     loadVersion() {
-        fetch('./versione')
-            .then(response => response.text())
+        let response = null;
+        fetch('./versione', { cache: 'no-cache' })
+            .then(r => { response = r; return r.text(); })
             .then(version => {
                 const versionText = version.trim();
                 // Valida il formato x.x.x
                 if (/^\d+\.\d+\.\d+$/.test(versionText)) {
-                    document.querySelector('footer p').innerHTML = `🪫 Powerd By: adaidone - 🆚 ${versionText}`;
+                    const footerVersion = document.getElementById('footerVersion');
+                    if (footerVersion) footerVersion.textContent = `Versione ${versionText}`;
+                    // Ultimo aggiornamento: la data in cui è stato pubblicato il file "versione" (la dà il server)
+                    const modified = new Date(response.headers.get('Last-Modified') || '');
+                    const footerUpdated = document.getElementById('footerUpdated');
+                    if (footerUpdated && !isNaN(modified)) {
+                        footerUpdated.textContent = `Aggiornata il ${modified.toLocaleDateString('it-IT')} · `;
+                        footerUpdated.style.display = '';
+                    }
                 } else {
                     // Versione non valida - nascondi il sito
                     this.showError();
@@ -4939,7 +4948,9 @@ class BacheaCalendar {
             'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Bacheca//IT', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
             'BEGIN:VEVENT',
             `UID:${event.id}@bacheca`, // stesso UID: riaggiungendo un evento cambiato, molti calendari lo aggiornano
-            `DTSTAMP:${utc(new Date())}`
+            `DTSTAMP:${utc(new Date())}`,
+            `LAST-MODIFIED:${utc(new Date())}`,
+            `SEQUENCE:${Math.floor(Date.now() / 1000) - 1700000000}` // cresce a ogni file: la versione nuova sostituisce la vecchia
         ];
         if (times) {
             lines.push(`DTSTART:${utc(times.start)}`, `DTEND:${utc(times.end)}`);
@@ -5005,9 +5016,12 @@ class BacheaCalendar {
         const doneEl = document.getElementById('calendarModalDone');
         doneEl.textContent = done;
         doneEl.style.display = done ? '' : 'none';
+        const when = `"${event.title}" · ${this.isTrip(event) ? this.formatTripRange(event) : this.formatDateKey(event.date) + (this.getCalendarTimes(event) ? ` · ${event.time}` : '')}`;
+        // Aggiornare: con il file (Altro calendario) lo stesso evento viene sostituito; Google Calendar invece ne crea
+        // uno nuovo (una pagina web non può cambiare quello che c'è già), quindi il vecchio va cancellato a mano
         document.getElementById('calendarModalText').textContent = changed
-            ? `"${event.title}" è cambiato. Aggiungi la versione nuova al tuo calendario (e togli quella vecchia, se resta).`
-            : `"${event.title}" · ${this.isTrip(event) ? this.formatTripRange(event) : this.formatDateKey(event.date) + (this.getCalendarTimes(event) ? ` · ${event.time}` : '')}`;
+            ? `${when}\nÈ cambiato: aggiorna il tuo calendario. Con "Altro calendario" l'evento viene sostituito; su Google Calendar cancella quello vecchio.`
+            : when;
         document.getElementById('calendarGoogleBtn').style.display = remembered === 'ics' ? 'none' : '';
         document.getElementById('calendarIcsBtn').style.display = remembered === 'google' ? 'none' : '';
         document.getElementById('calendarRememberRow').style.display = remembered ? 'none' : '';
@@ -5049,8 +5063,9 @@ class BacheaCalendar {
     calendarAdd(event, update = false, done = '') {
         if (!event || !event.id) return false;
         if (update) {
-            // Cambiati data, ora, titolo o luogo di un evento che avevo aggiunto da qui: proposta di aggiornarlo
-            return this.getCalendarAdded().includes(event.id) ? this.openCalendarChoice(event, { auto: true, changed: true }) : false;
+            // Cambiati data o ora: se l'avevo già aggiunto da qui si propone di aggiornarlo, altrimenti di aggiungerlo
+            const already = this.getCalendarAdded().includes(event.id);
+            return this.openCalendarChoice(event, { auto: true, changed: already, done: already ? '' : '🕒 Data o ora cambiate' });
         }
         return this.openCalendarChoice(event, { auto: true, done });
     }
@@ -6750,11 +6765,14 @@ class BacheaCalendar {
             if (endAt) fields = Object.assign({}, fields, { endAt });
         }
         const before = this.events[eventId];
-        const calendarFields = ['date', 'endDate', 'time', 'title', 'location', 'notes', 'origin', 'destination', 'link'];
-        const touchesCalendar = fields && calendarFields.some(f => f in fields)
-            && before && before.participants && before.participants[this.userId];
+        // 📅 Calendario del telefono (0.9.3): si chiede solo se cambiano davvero data, ritorno o ora (non per note,
+        // luogo, titolo, dettagli…) e solo a chi partecipa. Se l'avevo già messo nel calendario da qui si propone di
+        // aggiornarlo, altrimenti di aggiungerlo
+        const norm = (v) => String(v || '').trim();
+        const whenChanged = fields && before && ['date', 'endDate', 'time'].some(f => f in fields && norm(fields[f]) !== norm(before[f]));
+        const touchesCalendar = whenChanged && before.participants && before.participants[this.userId];
         return database.ref(`events/${eventId}`).update(fields).then(() => {
-            if (touchesCalendar) this.calendarAdd(Object.assign({}, before, fields), true); // aggiorna il mio calendario
+            if (touchesCalendar) this.calendarAdd(Object.assign({}, before, fields), true); // aggiorna o aggiungi
         }).catch(error => {
             this.notifyWriteError('Salvataggio dell\'evento', error);
         });
